@@ -447,3 +447,27 @@ To re-run a model, delete its TSV first.
 | V7 Go | `V7_GO_API_KEY` (or `V7_API_KEY`), `V7_GO_WORKSPACE_ID`, `V7_GO_AGENT_ID` |
 
 `SKIP_DOUBLEWORD_SYNC=1` must remain set. Full variable reference: **CLAUDE.md §Environment Variables**.
+
+---
+
+## Provider Gotchas
+
+### Cerebras
+
+- **429 `token_quota_exceeded` is per-minute, not per-request.** `llm_cerebras.py` enforces a
+  rolling TPM budget (`CEREBRAS_TPM_BUDGET`, default 60 000). If rows still hit 429, the most
+  common cause is the budget being too close to the actual API cap. Lower it and re-run.
+
+- **Use `--retry-failed` after a quota storm, not a tight loop.** Cerebras' `--retry-failed`
+  re-calls only error and blank rows; rows that already have values are kept as-is. Run it once
+  after a full run completes, not inside the same session.
+
+- **Never delete stats or call-log rows without checking the matching TSV first.** An orphan
+  stats row (TSV missing) or a count mismatch (TSV count ≠ `rows_with_values`) is now detectable
+  via `python extractor.py --check-stats`. Always run this before manually editing the CSV.
+
+- **Stale 0-byte `.tmp` files do not block reruns.** The extractor opens the `.tmp` in write
+  mode unconditionally; any leftover `.tmp` is silently overwritten. No `rm` needed.
+
+- **Run `SKIP_DOUBLEWORD_SYNC=1` for any extractor run** to avoid Doubleword stub-noise in the
+  terminal output (the `.env` already sets this; do not remove it).

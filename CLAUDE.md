@@ -82,6 +82,9 @@ python extractor.py --check-stats
 # Invoke in Claude Code / Cursor as: /docextract-workflow
 ```
 
+Provider-specific gotchas (Cerebras quota pacing, retry-failed discipline, orphan stats,
+stale .tmp behaviour): `.claude/skills/docextract-workflow/SKILL.md` → "Provider Gotchas".
+
 ### Log-scroll capture (optional)
 ```bash
 # Drop a .output / log into media/log-scrolls/inputs/, then render a tail -f style MP4
