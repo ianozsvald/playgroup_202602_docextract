@@ -647,9 +647,9 @@ DOUBLEWORD_MODELS = {
         "multimodal": False,
         "modalities": ["text"],
         "tier":       "standard",       # TODO: verify
-        "price_in":   0.00, "price_out": 0.00,  # TODO: fill from pricing page
+        "price_in":   0.00, "price_out": 0.00,  # No published price: absent from the live DW API 1h tariff (checked 2026-12-12)
         "ctx":        262_000,
-        "notes":      "",
+        "notes":      "No published price. Blocked by a DW 403 routing rule.",
         "auto_added": True,
     },
 
