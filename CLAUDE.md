@@ -70,6 +70,10 @@ python playground.py
 # After regenerate: verify tab numbers vs CSV/TSV and table↔chart sync
 # (mandatory for agents — see /docextract-workflow → Playground Data Integrity Gate)
 # Detailed checklist: .claude/skills/docextract-workflow/playground-integrity.md
+
+# Check that every stats row has a matching TSV and rows_with_values matches TSV content
+# Reports mismatches (missing TSV or count drift); never deletes anything; exits 1 on any mismatch
+python extractor.py --check-stats
 ```
 
 ### Project workflow skill
