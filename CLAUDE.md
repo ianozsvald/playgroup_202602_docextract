@@ -278,6 +278,11 @@ V7_GO_AGENT_ID=agent-project-uuid
 CEREBRAS_API_KEY=your-cerebras-api-key
 ```
 
+### Optional Cerebras overrides
+```bash
+CEREBRAS_TPM_BUDGET=60000  # per-minute token budget; default 60000 (below developer-tier cap)
+```
+
 ### Optional V7 Go overrides
 ```bash
 V7_GO_BASE_URL=https://go.v7labs.com  # default; avoid api.go.v7labs.com (DNS issues)

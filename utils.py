@@ -62,12 +62,17 @@ def truncate_to_ctx(text: str, prompt_template: str, max_ctx_tokens: int | None,
 
 def call_with_backoff(call, label: str, model_name: str,
                       retry_markers: tuple[str, ...] = ("429",),
-                      max_retries: int = 5, log=logger):
+                      max_retries: int = 5, log=logger,
+                      get_retry_wait_secs=None):
     """Run call() and retry on rate limits with 10s, 20s, 40s, 80s, 160s waits.
 
     An exception is retried when its lower-cased text contains any of retry_markers.
     A JSONDecodeError (garbled body) is retried at once without waiting.
     Any other error is re-raised. Raises RuntimeError if every attempt fails.
+
+    get_retry_wait_secs: optional callable(exc) -> int|None. When provided and it
+    returns a non-None value, that overrides the default exponential wait (useful
+    for honouring Retry-After headers on 429 responses).
     """
     for attempt in range(max_retries + 1):
         try:
@@ -77,7 +82,8 @@ def call_with_backoff(call, label: str, model_name: str,
         except Exception as e:
             error_str = str(e).lower()
             if any(m in error_str for m in retry_markers) and attempt < max_retries:
-                wait = 2 ** attempt * 10
+                custom = get_retry_wait_secs(e) if get_retry_wait_secs else None
+                wait = custom if custom is not None else 2 ** attempt * 10
                 log.warning("[{}] Rate limited for {}, waiting {}s before retry {}/{}: {}",
                             label, model_name, wait, attempt + 1, max_retries, e)
                 time.sleep(wait)

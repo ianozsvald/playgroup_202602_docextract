@@ -7,6 +7,7 @@ JSON parsing, and dedicated call logging.
 
 import os
 import time
+from collections import deque
 from typing import Any
 
 from dotenv import load_dotenv
@@ -25,6 +26,49 @@ BASE_URL = "https://api.cerebras.ai/v1"
 # Cerebras signals rate limits as 429 and overload as 503. Transient network drops
 # ("Connection error.") also fail a row, so they are retried with the same backoff.
 RETRY_MARKERS = ("429", "503", "connection error")
+
+# Rolling token-per-minute budget. CEREBRAS_TPM_BUDGET defaults to 60 000 — a
+# conservative value below the developer-tier cap that avoids quota storms.
+_PACE: dict = {
+    "window": deque(),  # deque of (timestamp_float, tokens_int) for the last 60 s
+    "budget": int(os.getenv("CEREBRAS_TPM_BUDGET", "60000")),
+}
+
+
+def _pace_before_call(estimated_tokens: int) -> None:
+    """Sleep if adding estimated_tokens would push the rolling 60-s sum over budget."""
+    now = time.time()
+    window = _PACE["window"]
+    while window and window[0][0] < now - 60:
+        window.popleft()
+    while window and sum(t for _, t in window) + estimated_tokens > _PACE["budget"]:
+        sleep_secs = window[0][0] + 60.0 - now
+        if sleep_secs > 0:
+            time.sleep(sleep_secs)
+        now = time.time()
+        while window and window[0][0] < now - 60:
+            window.popleft()
+
+
+def _record_tokens(actual_tokens: int) -> None:
+    """Append actual token usage to the rolling 60-s window after a call completes."""
+    _PACE["window"].append((time.time(), actual_tokens))
+
+
+def _retry_after_secs(exc: Exception) -> int | None:
+    """Return the Retry-After header value (seconds) from a 429 exception, or None."""
+    response = getattr(exc, "response", None)
+    if response is None:
+        return None
+    headers = getattr(response, "headers", None) or {}
+    for key in ("retry-after", "Retry-After"):
+        val = headers.get(key)
+        if val is not None:
+            try:
+                return int(val)
+            except (ValueError, TypeError):
+                pass
+    return None
 
 
 def _get_api_key() -> str:
@@ -86,6 +130,7 @@ def call_llm(
         {"role": "user", "content": prompt},
     ]
 
+    _pace_before_call(len(prompt) // 4)
     client = _get_client()
     t0 = time.time()
     response = utils.call_with_backoff(
@@ -94,9 +139,11 @@ def call_llm(
         model_name=api_model,
         retry_markers=RETRY_MARKERS,
         log=logger,
+        get_retry_wait_secs=_retry_after_secs,
     )
     elapsed_secs = round(time.time() - t0, 2)
     prompt_tokens, completion_tokens, usage_available = utils.read_usage(response)
+    _record_tokens(prompt_tokens + completion_tokens)
 
     raw_text = response.choices[0].message.content or ""
     logger.info("[Cerebras] Response from {}, len={}", api_model, len(raw_text))
