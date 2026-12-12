@@ -1,0 +1,248 @@
+"""
+Author: Mani Sarkar
+Created: 2026-12-11
+Scope: Unit tests for the Cerebras provider: registry sync, API client, and extractor wiring.
+"""
+
+import importlib
+import os
+import subprocess
+import sys
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, PROJECT_ROOT)
+
+
+def _fake_chat_response(text: str, prompt_tokens: int = 10, completion_tokens: int = 5) -> SimpleNamespace:
+    """Minimal stand-in for an OpenAI chat completion response."""
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=text))],
+        usage=SimpleNamespace(prompt_tokens=prompt_tokens, completion_tokens=completion_tokens),
+    )
+
+
+class TestCerebrasRegistrySyncShould:
+    """Verifies how the live model list becomes registry entries."""
+
+    def test_given_api_ids_when_checked_against_registry_then_only_unregistered_ids_are_new(self) -> None:
+        """
+        Scenario: Only models missing from the registry are reported as new
+        Slice: cerebras-provider
+        Given a registry that already holds cerebras-llama3.1-8b
+        When the API lists llama3.1-8b and qwen-3-32b
+        Then only qwen-3-32b is reported as new
+        """
+        ### Given
+        from sync_cerebras_models import new_model_ids
+
+        registry = {"cerebras-llama3.1-8b": {"model": "llama3.1-8b"}}
+
+        ### When
+        fresh = new_model_ids(["llama3.1-8b", "qwen-3-32b"], registry)
+
+        ### Then
+        assert fresh == ["qwen-3-32b"]
+
+    def test_given_new_model_id_when_stub_made_then_pricing_is_flagged_unknown(self) -> None:
+        """
+        Scenario: Stubs never invent prices
+        Slice: cerebras-provider
+        Given a model id the API has just listed
+        When a registry stub is made for it
+        Then the stub is keyed by the model id, has zero prices, and tier unknown
+        """
+        ### Given
+        from sync_cerebras_models import make_stub
+
+        ### When
+        stub = make_stub("llama3.1-8b")
+
+        ### Then
+        assert stub["model"] == "llama3.1-8b"
+        assert stub["price_in"] == 0 and stub["price_out"] == 0
+        assert stub["tier"] == "unknown"
+
+    def test_given_empty_registry_file_when_stubs_appended_then_file_still_imports(self, tmp_path) -> None:
+        """
+        Scenario: Appending stubs to an empty registry produces valid Python
+        Slice: cerebras-provider
+        Given a config file whose CEREBRAS_MODELS dict is empty
+        When two model ids are appended
+        Then the file imports and holds both cerebras-* keys
+        """
+        ### Given
+        from sync_cerebras_models import append_stubs
+
+        path = tmp_path / "config_models_cerebras.py"
+        path.write_text('CEREBRAS_MODELS: dict[str, dict] = {}\n')
+
+        ### When
+        append_stubs(str(path), ["llama3.1-8b", "qwen-3-32b"])
+
+        ### Then
+        namespace: dict = {}
+        exec(compile(path.read_text(), str(path), "exec"), namespace)
+        assert set(namespace["CEREBRAS_MODELS"]) == {"cerebras-llama3.1-8b", "cerebras-qwen-3-32b"}
+
+    def test_given_populated_registry_file_when_stubs_appended_then_existing_entries_survive(self, tmp_path) -> None:
+        """
+        Scenario: Re-running the sync never removes or overwrites a hand-edited entry
+        Slice: cerebras-provider
+        Given a registry with a hand-priced cerebras-llama3.1-8b entry
+        When a new model id is appended
+        Then the hand-priced entry keeps its price and the new stub is added
+        """
+        ### Given
+        from sync_cerebras_models import append_stubs
+
+        path = tmp_path / "config_models_cerebras.py"
+        path.write_text(
+            "CEREBRAS_MODELS: dict[str, dict] = {\n"
+            '    "cerebras-llama3.1-8b": {\n'
+            '        "model": "llama3.1-8b",\n'
+            '        "price_in": 0.10,\n'
+            "    },\n"
+            "}\n"
+        )
+
+        ### When
+        append_stubs(str(path), ["qwen-3-32b"])
+
+        ### Then
+        namespace: dict = {}
+        exec(compile(path.read_text(), str(path), "exec"), namespace)
+        assert namespace["CEREBRAS_MODELS"]["cerebras-llama3.1-8b"]["price_in"] == 0.10
+        assert "cerebras-qwen-3-32b" in namespace["CEREBRAS_MODELS"]
+
+    def test_given_no_api_key_when_sync_runs_then_it_exits_with_error_without_calling_api(self, monkeypatch) -> None:
+        """
+        Scenario: Sync fails fast when the key is missing
+        Slice: cerebras-provider
+        Given CEREBRAS_API_KEY is unset
+        When the sync script's main runs
+        Then it returns exit code 1 and never calls the API
+        """
+        ### Given
+        import sync_cerebras_models
+
+        monkeypatch.delenv("CEREBRAS_API_KEY", raising=False)
+
+        ### When
+        with patch.object(sync_cerebras_models, "fetch_model_ids") as fetch:
+            code = sync_cerebras_models.main([])
+
+        ### Then
+        assert code == 1
+        fetch.assert_not_called()
+
+
+class TestCerebrasClientShould:
+    """Verifies the Cerebras API client's request and response handling."""
+
+    def test_given_registry_key_when_resolved_then_raw_model_id_is_sent(self) -> None:
+        """
+        Scenario: Registry key maps to the Cerebras model id
+        Slice: cerebras-provider
+        Given the registry key cerebras-llama3.1-8b with model llama3.1-8b
+        When the API model is resolved
+        Then llama3.1-8b is returned
+        """
+        ### Given
+        import llm_cerebras
+
+        ### When
+        api_model = llm_cerebras._resolve_api_model("cerebras-llama3.1-8b")
+
+        ### Then
+        assert api_model == "llama3.1-8b"
+
+    def test_given_model_response_when_called_then_text_and_usage_are_returned(self, monkeypatch) -> None:
+        """
+        Scenario: A successful call returns extracted JSON and token counts
+        Slice: cerebras-provider
+        Given a mocked Cerebras client that answers with a fenced JSON block
+        When call_llm runs
+        Then the fenced content is extracted and token counts are read from usage
+        """
+        ### Given
+        import llm_cerebras
+
+        monkeypatch.setenv("CEREBRAS_API_KEY", "test-key")
+        client = MagicMock()
+        client.chat.completions.create.return_value = _fake_chat_response(
+            '```\n{"Registered Charity Number": "1132766"}\n```', prompt_tokens=42, completion_tokens=7
+        )
+
+        ### When
+        with patch.object(llm_cerebras, "_get_client", return_value=client):
+            result = llm_cerebras.call_llm("cerebras-llama3.1-8b", "PROMPT ", "doc text")
+
+        ### Then
+        assert '"1132766"' in result["text"]
+        assert result["prompt_tokens"] == 42
+        assert result["completion_tokens"] == 7
+        assert client.chat.completions.create.call_args.kwargs["model"] == "llama3.1-8b"
+
+    def test_given_no_api_key_when_client_built_then_clear_error_is_raised(self, monkeypatch) -> None:
+        """
+        Scenario: Missing key gives an actionable error
+        Slice: cerebras-provider
+        Given CEREBRAS_API_KEY is unset
+        When the client is requested
+        Then a ValueError names CEREBRAS_API_KEY
+        """
+        ### Given
+        import llm_cerebras
+
+        monkeypatch.delenv("CEREBRAS_API_KEY", raising=False)
+
+        ### When / Then
+        with pytest.raises(ValueError, match="CEREBRAS_API_KEY"):
+            llm_cerebras._get_client()
+
+
+class TestCerebrasExtractorIntegrationShould:
+    """Verifies that the extractor CLI exposes the Cerebras backend."""
+
+    def test_given_extractor_when_help_requested_then_all_cerebras_flag_appears(self) -> None:
+        """
+        Scenario: CLI help lists the Cerebras run mode
+        Slice: cerebras-provider
+        Given extractor.py with the Cerebras backend wired in
+        When --help is requested
+        Then --all-cerebras appears in the help text
+        """
+        ### Given
+        cmd = [sys.executable, "extractor.py", "--help"]
+
+        ### When
+        result = subprocess.run(cmd, capture_output=True, text=True, cwd=PROJECT_ROOT)
+
+        ### Then
+        assert result.returncode == 0, result.stderr
+        assert "--all-cerebras" in result.stdout
+
+    def test_given_cerebras_key_when_resolved_then_backend_is_cerebras(self, monkeypatch) -> None:
+        """
+        Scenario: Registry key routes to the Cerebras backend
+        Slice: cerebras-provider
+        Given a registry entry under CEREBRAS_MODELS
+        When extractor._resolve_model is called with that key
+        Then it returns "cerebras"
+        """
+        ### Given
+        import config_models_cerebras
+
+        key = "cerebras-test-model"
+        monkeypatch.setitem(config_models_cerebras.CEREBRAS_MODELS, key, {"model": "test-model", "multimodal": False})
+        extractor = importlib.import_module("extractor")
+
+        ### When
+        backend = extractor._resolve_model(key)
+
+        ### Then
+        assert backend == "cerebras"

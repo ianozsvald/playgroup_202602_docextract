@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a **multi-model LLM benchmark** that extracts structured fields from UK charity financial PDFs. It compares dozens of models across three backends:
 - **OpenRouter** (39 models, sync)
-- **Doubleword Batch API** (35 models, async with checkpoints)
+- **Doubleword Batch API** (42 registry entries, 21 active, async with checkpoints)
 - **V7 Go** (32 models, async entity API with checkpoints)
 
 The benchmark scores each model using F1/Precision/Recall and generates an interactive HTML playground for analysis.
@@ -48,7 +48,7 @@ python extractor.py --all-doubleword
 python extractor.py --all-v7
 python extractor.py --all-google
 
-# Retry failed rows from previous run
+# Retry failed rows from previous run (DW/V7 resubmit; Cerebras re-calls error/blank rows only)
 python extractor.py --retry-failed
 
 # V7: override template JSON for a run
@@ -112,6 +112,7 @@ python sync_v7_go_agent_template.py
 - `dw-*` keys → Doubleword Batch API (`llm_doubleword.py`)
 - `v7-*` keys → V7 Go entity API (`llm_v7.py`)
 - `google-*` keys → Google DeepMind Gemini API (`llm_google.py`)
+- `cerebras-*` keys → Cerebras Inference Cloud, OpenAI-compatible (`llm_cerebras.py`)
 - Everything else → OpenRouter (`llm_openrouter.py`)
 
 All backends share a common interface in `extractor.py` but have different execution patterns:
@@ -125,9 +126,10 @@ All backends share a common interface in `extractor.py` but have different execu
 | File | Backend | Auto-sync? | Model Count |
 |------|---------|------------|-------------|
 | `config_models_openrouter.py` | OpenRouter | ❌ Manual | 39 |
-| `config_models_doubleword.py` | Doubleword | ⚠️ **Partial** (new-model stubs auto-added; pricing manual) | 35 |
+| `config_models_doubleword.py` | Doubleword | ⚠️ **Partial** (new-model stubs auto-added; pricing manual) | 42 (21 active) |
 | `config_models_v7.py` | V7 Go | ❌ Manual | 32 |
 | `config_models_google.py` | Google DeepMind | ❌ Manual | 14 (12 active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated) |
+| `config_models_cerebras.py` | Cerebras | ⚠️ Manual trigger (`sync_cerebras_models.py --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
 
 **Doubleword sync — two independent mechanisms:**
 - **New-model detection** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `config_models_doubleword.py` is auto-appended as a stub (`auto_added: True`, price `0.00`, tier `standard`). Review price/tier/ctx after the run.
@@ -234,6 +236,9 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `llm_v7.py` | V7 Go entity API client (async: create entity per row or Go Agent v2 flow with PDF upload) |
 | `llm_google.py` | Google DeepMind Gemini API client (sync per-row via `google-genai` SDK; requires `GEMINI_API_KEY`) |
 | `config_models_google.py` | Google DeepMind model registry — 14 entries prefixed `google-*` (12 active: 3 baselines + 9 thinking-level sweep variants `*-think-low/medium/high`; 2 deprecated: 2.5-pro → 3.1-pro, 2.5-flash → 3.8-flash). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `llm_google.py`; `None` = no thinking config passed. |
+| `llm_cerebras.py` | Cerebras API client (sync per-row, OpenAI-compatible at `https://api.cerebras.ai/v1`); requires `CEREBRAS_API_KEY` |
+| `config_models_cerebras.py` | Cerebras model registry, `cerebras-*` keys. Developer tier exposes 2 models: `gpt-oss-120b` (text, $0.35/$0.75/M, standard) and `qwen-3.8-27b` (vision+text, $0.99/$1.49/M, premium). New stubs added by `sync_cerebras_models.py --write` start at price 0 / tier unknown until confirmed. |
+| `sync_cerebras_models.py` | `--probe` lists live Cerebras model ids; `--write` appends stubs for new ids (never removes entries) |
 | `score.py` | F1/Precision/Recall scorer with field-level similarity. No args → leaderboard; pass filename → verbose diff |
 | `playground.py` | Generates `which-models-extracted-playground.html` from `data/`. Paired table/chart views per tab; F1 + exact-match dual scoring. After regenerate, agents must run `/docextract-workflow` Playground Data Integrity Gate. |
 | `.claude/skills/docextract-workflow/` | Project workflow skill (`/docextract-workflow`): stage detection, cadence, and playground integrity checklist (`playground-integrity.md`). |
@@ -268,6 +273,11 @@ V7_GO_WORKSPACE_ID=workspace-uuid
 V7_GO_AGENT_ID=agent-project-uuid
 ```
 
+### Required for Cerebras
+```bash
+CEREBRAS_API_KEY=your-cerebras-api-key
+```
+
 ### Optional V7 Go overrides
 ```bash
 V7_GO_BASE_URL=https://go.v7labs.com  # default; avoid api.go.v7labs.com (DNS issues)
@@ -294,7 +304,7 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Playground integrity**: After `python playground.py`, numbers in every tab must match `score.py` / `extraction_stats.csv` / TSVs, and tables must stay in sync with charts — enforce via `/docextract-workflow` (do not hand-edit the HTML)
 - **Short labels in UI**: When all `__`-suffixed models share the same agent prefix, leaderboards and playground show shortened names (e.g., `gpt4-1`), but filenames and CSV stay full-length
 - **OpenRouter tiers** (in `config_models_openrouter.py`): `free`, `ultra_cheap` (<$0.30/M), `great_value` ($0.30–$1.00/M), `premium` (>$1.00/M)
-- **Doubleword tiers** (in `config_models_doubleword.py`): `budget`, `standard`, `premium`; prices are **Async** $/M from the live catalog at `docs.doubleword.ai/inference-api/models` (Batch 24h is cheaper; default extractor window remains `1h`)
+- **Doubleword tiers** (in `config_models_doubleword.py`): `budget`, `standard`, `premium`; prices are **Async (`1h` tariff)** $/M, checked against the live API `GET https://api.doubleword.ai/v1/models?include=pricing` (needs `DOUBLEWORD_API_KEY`; the docs catalog at `docs.doubleword.ai/inference-api/models` is a cross-check only). Batch 24h is cheaper; default extractor window remains `1h`. Costs for stored runs are recomputed from tokens with the tariff in effect on the run date; runs before a price change keep the price recorded at the time.
 - **Doubleword config metadata**: Each entry has `intelligence` score, `quantization`, `apis` (batch/async/realtime), `params_total`/`params_active`, `thinking_default`, `dottxt` flag (structured gen), `ocr` flag with `ocr_prompt`/`ocr_max_image_dim`, optional `two_step_ocr` + `ocr_extract_model`, `description`, and `usage_notes`
 - **Reasoning model handling**: `<think>` blocks from reasoning models (GLM-5.1, Qwen3.5 family) are stripped by `utils.extract_from_triple_backticks` before JSON extraction
 - **OCR models**: Receive PDF pages as base64-encoded JPEG images via PyMuPDF (not OCR text); configured with `ocr: True` and model-specific prompts in the registry

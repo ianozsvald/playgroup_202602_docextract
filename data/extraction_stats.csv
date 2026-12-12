@@ -2,7 +2,7 @@ datetime,provider,model_short_name,model_full_name,tier,multimodal,price_in,pric
 2026-04-11 17:32:44,OpenRouter,deepseek-r1-free,deepseek-r1-free,free,False,0,0,0,0,0,0,0.0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,
 2026-03-29 02:12:15,Doubleword,dw-deepseek-ocr-2,deepseek-ai/DeepSeek-OCR-2,ultra_cheap,False,0.05,0.05,8000,11,0,11,14113.0,43876,3453,0.002366,1283.0,0.000215,0,0,0,0,0,0,0,0,c2b12480-6079-4dab-a7bd-de1ad1f3fa5b
 2026-03-07 01:28:26,Doubleword,dw-gpt-oss-20b,openai/gpt-oss-20b,ultra_cheap,False,0.02,0.15,131000,11,11,0,195.0,157898,12790,0.005076,17.73,0.000461,11,11,11,8,8,10,10,10,9705ae5e-65e1-45ab-ba23-c724ba89ef1b
-2026-03-31 18:50:16,Doubleword,dw-lightonocr-2-1b-bbox-soup,lightonai/LightOnOCR-2-1B-bbox-soup,ultra_cheap,False,0.05,0.05,262000,11,1,10,117.0,49696,35480,0.004259,10.64,0.000387,1,1,1,1,1,1,1,1,f175829b-4416-4adf-b89f-1d4850a0a9c1
+2026-03-31 18:50:16,Doubleword,dw-lightonocr-2-1b-bbox-soup,lightonai/LightOnOCR-2-1B-bbox-soup,ultra_cheap,False,0.08,0.08,262000,11,1,10,117.0,49696,35480,0.006814,10.64,0.000619,1,1,1,1,1,1,1,1,f175829b-4416-4adf-b89f-1d4850a0a9c1
 2026-03-20 23:45:09,Doubleword,dw-nemotron-120b,nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4,premium,False,0.23,0.56,262000,11,10,1,406.0,181119,39379,0.06371,36.91,0.005792,10,10,10,7,7,9,10,10,d909a0bc-0d55-48c1-b9ac-50a07ccb7a90
 2026-03-29 02:12:15,Doubleword,dw-olmocr-2-7b-1025-fp8,allenai/olmOCR-2-7B-1025-FP8,ultra_cheap,False,0.15,0.15,128000,11,8,3,32214.0,49696,1128,0.007624,2928.55,0.000693,8,8,8,8,8,8,8,8,8575b4b8-784a-47b3-8833-e467bc711091
 2026-03-07 01:25:02,Doubleword,dw-qwen3-14b,Qwen/Qwen3-14B-FP8,ultra_cheap,False,0.02,0.2,40000,11,10,1,18692.0,107663,7190,0.003591,1699.27,0.000326,10,10,10,9,9,9,10,10,b88d10d5-12a1-4548-9d40-0aeb46b5a384
@@ -91,7 +91,7 @@ datetime,provider,model_short_name,model_full_name,tier,multimodal,price_in,pric
 2026-05-03 23:48:25,Doubleword,dw-olmocr-2-7b-1025,allenai/olmOCR-2-7B-1025-FP8,budget,True,0.1,0.1,16834,11,0,11,422,83926,1406,0.008533,38.36,0.000776,0,0,0,0,0,0,0,0,3617ef09-4d6d-42e5-9fdb-213f36b4218f
 2026-05-03 23:49:40,Doubleword,dw-qwen3-5-397b-a17b,Qwen/Qwen3.5-397B-A17B-FP8,premium,True,0.15,1.2,262144,11,6,5,512,70189,6624,0.018477,46.55,0.00168,6,6,6,5,5,6,6,6,0fb9ac4b-d39f-431c-bca0-3bcd4f75669c
 2026-05-03 23:51:17,Doubleword,dw-qwen3-6-35b-a3b,Qwen/Qwen3.6-35B-A3B-FP8,standard,True,0.05,0.2,262144,11,11,0,632,176660,34945,0.015822,57.45,0.001438,11,11,11,9,9,10,11,11,212ebb97-7aee-4096-a556-bf29162fe551
-2026-05-03 23:53:36,Doubleword,dw-qwen3-5-35b-a3b-dottxt,Qwen/Qwen3.5-35B-A3B-FP8-dottxt,standard,True,0.1,0.4,262144,11,11,0,749,176660,70658,0.045929,68.09,0.004175,11,11,11,9,9,10,11,11,e0c386f1-c486-442d-9aa0-2cb7f55489fd
+2026-05-03 23:53:36,Doubleword,dw-qwen3-5-35b-a3b-dottxt,Qwen/Qwen3.5-35B-A3B-FP8-dottxt,standard,True,0.14,0.6,262144,11,11,0,749,176660,70658,0.067127,68.09,0.006102,11,11,11,9,9,10,11,11,e0c386f1-c486-442d-9aa0-2cb7f55489fd
 2026-05-03 23:54:08,Doubleword,dw-qwen3-5-9b-dottxt,Qwen/Qwen3.5-9B-dottxt,standard,True,0.06,0.58,262144,11,9,2,782,167038,49379,0.038662,71.09,0.003515,9,9,9,7,7,8,9,9,29dc3329-c12a-4445-ab04-92b5cfe736cf
 2026-05-03 23:54:19,Doubleword,dw-qwen3-vl-235b-a22b-instruct,Qwen/Qwen3-VL-235B-A22B-Instruct-FP8,standard,True,0.1,0.4,262144,11,11,0,785,176847,1537,0.018299,71.36,0.001664,11,11,11,10,10,11,11,11,a621281c-9a59-4059-b0e4-c4ec10bea467
 2026-05-03 23:58:20,Doubleword,dw-qwen3-5-9b,Qwen/Qwen3.5-9B,standard,True,0.03,0.29,262144,11,11,0,1037,176660,65190,0.024205,94.27,0.0022,11,11,11,8,8,10,11,11,87ccd667-f0a2-45ec-a971-64d3e41d83fb
@@ -110,7 +110,7 @@ datetime,provider,model_short_name,model_full_name,tier,multimodal,price_in,pric
 2026-05-04 01:19:46,Doubleword,dw-gemma-4-31b-it,google/gemma-4-31B-it,standard,True,0.07,0.2,256000,11,9,2,1532,187699,1660,0.013471,139.27,0.001225,9,9,9,8,8,9,9,9,584dfa12-279a-4200-bb32-af98a5315074
 2026-05-04 02:15:07,Doubleword,dw-olmocr-2-7b-1025,allenai/olmOCR-2-7B-1025-FP8,budget,True,0.1,0.1,16834,11,1,10,162,68458,1407,0.006986,14.73,0.000635,1,1,1,1,1,0,0,0,ec9c7e42-00c3-44dc-a45e-03041bc41453
 2026-05-04 02:17:09,Doubleword,dw-deepseek-ocr-2,deepseek-ai/DeepSeek-OCR-2,budget,True,0.05,0.05,16834,11,0,11,301,0,0,0.0,27.36,0.0,0,0,0,0,0,0,0,0,7ef09a3d-c3df-48fb-a4dc-aaa9a714c88a
-2026-07-22 13:16:23,Doubleword,dw-lightonocr-2-1b-bbox-soup,lightonai/LightOnOCR-2-1B-bbox-soup,budget,True,0.05,0.05,16384,11,0,11,624,68332,1272,0.00348,56.73,0.000316,0,0,0,0,0,0,0,0,c83b5985-aded-4830-b602-08f15619f253
+2026-07-22 13:16:23,Doubleword,dw-lightonocr-2-1b-bbox-soup,lightonai/LightOnOCR-2-1B-bbox-soup,budget,True,0.08,0.08,16384,11,0,11,624,68332,1272,0.005568,56.73,0.000506,0,0,0,0,0,0,0,0,c83b5985-aded-4830-b602-08f15619f253
 2026-07-22 14:45:01,Doubleword,dw-nemotron-3-ultra-550b-a55b,nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4,premium,False,0.38,1.65,262144,11,11,0,691,181119,26412,0.112405,62.82,0.010219,11,11,11,8,8,10,11,11,1461efe0-91ea-40e2-ab06-d14f77a74a4a
 2026-07-22 14:45:01,Doubleword,dw-gpt-oss-120b,openai/gpt-oss-120b,standard,False,0.11,0.45,131072,11,11,0,569,157898,8531,0.021208,51.73,0.001928,11,11,11,7,6,10,10,10,a5b93690-1ebf-4fde-a268-09c453b349bf
 2026-07-22 15:17:25,Doubleword,dw-inkling,thinkingmachines/Inkling-NVFP4,standard,True,0.9,3,262000,11,11,0,2721,157282,22562,0.20924,247.36,0.019022,11,11,11,8,8,10,11,11,46ca6305-7461-4f09-b085-7dc565512903
@@ -135,8 +135,8 @@ datetime,provider,model_short_name,model_full_name,tier,multimodal,price_in,pric
 2026-09-10 17:25:42,OpenRouter,glm-5.3,z-ai/glm-5.3,premium,False,1.4,4.4,1048576,11,11,0,899.8,162422,43834,0.42026,81.8,0.038205,11,11,11,9,9,10,11,11,
 2026-09-10 17:28:07,OpenRouter,glm-5.3-flash,z-ai/glm-5.3-flash,ultra_cheap,True,0.15,0.5,1048576,11,11,0,143.2,162422,17234,0.03298,13.02,0.002998,11,11,11,9,9,10,11,11,
 2026-09-18 07:45:52,Doubleword,dw-deepseek-v4.1-flash,deepseek-ai/DeepSeek-V4.1-Flash,standard,True,0.12,0.48,1048576,11,11,0,620,160121,26356,0.031865,56.36,0.002897,11,11,11,9,9,10,11,11,72271e50-6a8e-4ccc-89d2-e410fc22cd2f
-2026-10-21 00:22:13,Doubleword,dw-muse-spark-open,meta/muse-spark-open,standard,False,0.0,0.0,262000,11,11,0,41,159138,23500,0.0,3.73,0.0,11,11,11,9,9,10,11,11,07026798-d3dc-44e1-94f1-a06e795119f8
-2026-10-21 00:22:23,Doubleword,dw-deepseek-v4.1-flash-1017,deepseek-ai/DeepSeek-V4.1-Flash-1017,standard,False,0.0,0.0,1048576,11,11,0,52,160121,8541,0.0,4.73,0.0,11,11,11,9,9,10,11,11,f44e36be-a58f-4c81-9e41-ec1c2083826e
+2026-10-21 00:22:13,Doubleword,dw-muse-spark-open,meta/muse-spark-open,standard,False,1.25,4.25,262000,11,11,0,41,159138,23500,0.298797,3.73,0.027163,11,11,11,9,9,10,11,11,07026798-d3dc-44e1-94f1-a06e795119f8
+2026-10-21 00:22:23,Doubleword,dw-deepseek-v4.1-flash-1017,deepseek-ai/DeepSeek-V4.1-Flash-1017,standard,False,0.12,0.48,1048576,11,11,0,52,160121,8541,0.023314,4.73,0.002119,11,11,11,9,9,10,11,11,f44e36be-a58f-4c81-9e41-ec1c2083826e
 2026-10-31 15:05:12,Google,google-gemini-2.5-flash,gemini-2.5-flash,flash,False,0.3,2.5,1048576,11,0,11,0.0,0,0,0.0,0.0,0.0,0,0,0,0,0,0,0,0,
 2026-10-31 15:07:37,Google,google-gemini-3.8-flash,gemini-3.8-flash,flash,False,0.75,3.75,1048576,11,11,0,125.2,187325,1619,0.146565,11.38,0.013324,11,11,11,9,9,10,11,11,
 2026-10-31 15:10:00,Google,google-gemini-4-argon,gemini-4-argon,flagship,False,2.0,10.0,1048576,11,11,0,108.88,186327,1624,0.388894,9.9,0.035354,11,11,11,9,9,10,11,11,
@@ -151,4 +151,8 @@ datetime,provider,model_short_name,model_full_name,tier,multimodal,price_in,pric
 2026-10-31 18:54:52,Google,google-gemini-2.5-pro,gemini-2.5-pro,pro,False,1.25,10.0,1048576,11,0,11,0.0,0,0,0.0,0.0,0.0,0,0,0,0,0,0,0,0,
 2026-10-31 18:58:16,Google,google-gemini-3.8-flash-think-medium,gemini-3.8-flash,flash,False,0.75,3.75,1048576,11,11,0,166.52,187325,1631,0.14661,15.14,0.013328,11,11,11,9,9,10,11,11,
 2026-10-31 19:09:47,Google,google-gemini-3.8-flash-think-high,gemini-3.8-flash,flash,False,0.75,3.75,1048576,11,11,0,690.79,187325,1622,0.146576,62.8,0.013325,11,11,11,9,9,10,11,11,
-2026-11-09 23:52:49,Doubleword,dw-kimi-k3.1-pro,moonshotai/Kimi-K3.1-Pro,premium,False,0.0,0.0,262000,11,11,0,35,160521,13052,0.0,3.18,0.0,11,11,11,9,9,10,11,11,7f1288af-0823-4697-bae7-60b05b6d9e32
+2026-11-09 23:52:49,Doubleword,dw-kimi-k3.1-pro,moonshotai/Kimi-K3.1-Pro,premium,False,1.4,7.0,262000,11,11,0,35,160521,13052,0.316093,3.18,0.028736,11,11,11,9,9,10,11,11,7f1288af-0823-4697-bae7-60b05b6d9e32
+2026-12-11 15:41:48,Doubleword,dw-ergo,Amazon-FMR/Ergo,standard,False,0.75,2.25,1048000,11,11,0,53,187169,13234,0.170153,4.82,0.015468,11,11,11,9,9,10,11,11,9de0782e-760a-4146-89bc-9c9797ef949e
+2026-12-11 15:46:50,Doubleword,dw-minimax-m3.1-flash,MiniMaxAI/MiniMax-M3.1-Flash,standard,False,0.12,0.48,262000,11,11,0,324,157979,50632,0.043261,29.45,0.003933,11,11,11,9,9,11,11,11,b5ca64cf-fd02-46cd-a741-0abceea9cc38
+2026-12-12 02:07:05,Cerebras,cerebras-qwen-3.8-27b,qwen-3.8-27b,premium,True,0.99,1.49,,11,11,0,194.72,181704,127162,0.369358,17.7,0.033578,11,11,11,9,9,10,11,11,
+2026-12-12 12:39:38,Cerebras,cerebras-gpt-oss-120b,gpt-oss-120b,standard,False,0.35,0.75,,11,8,3,64.96,43846,5313,0.019331,5.91,0.001757,8,8,8,4,4,7,8,8,

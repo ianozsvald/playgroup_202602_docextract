@@ -45,6 +45,9 @@ SKIP_DOUBLEWORD_SYNC=1
 # Get key at: https://aistudio.google.com/app/apikey
 GEMINI_API_KEY=your-google-ai-studio-key
 
+# Optional — Cerebras (only if you run models from config_models_cerebras.py, e.g. cerebras-llama3.1-8b)
+CEREBRAS_API_KEY=your-cerebras-api-key
+
 # Optional — V7 Go (only if you run models from config_models_v7.py, e.g. v7-go-agent-v2/claude-sonnet)
 V7_GO_API_KEY=your-v7-go-api-key
 V7_GO_WORKSPACE_ID=your-workspace-uuid
