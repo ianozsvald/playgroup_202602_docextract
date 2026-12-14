@@ -70,6 +70,10 @@ python playground.py
 # After regenerate: verify tab numbers vs CSV/TSV and table↔chart sync
 # (mandatory for agents — see /docextract-workflow → Playground Data Integrity Gate)
 # Detailed checklist: .claude/skills/docextract-workflow/playground-integrity.md
+
+# Check that every stats row has a matching TSV and rows_with_values matches TSV content
+# Reports mismatches (missing TSV or count drift); never deletes anything; exits 1 on any mismatch
+python extractor.py --check-stats
 ```
 
 ### Project workflow skill
@@ -77,6 +81,9 @@ python playground.py
 # Session orientation + cadence (extract → score → playground → integrity gate → docs)
 # Invoke in Claude Code / Cursor as: /docextract-workflow
 ```
+
+Provider-specific gotchas (Cerebras quota pacing, retry-failed discipline, orphan stats,
+stale .tmp behaviour): `.claude/skills/docextract-workflow/SKILL.md` → "Provider Gotchas".
 
 ### Log-scroll capture (optional)
 ```bash
@@ -276,6 +283,11 @@ V7_GO_AGENT_ID=agent-project-uuid
 ### Required for Cerebras
 ```bash
 CEREBRAS_API_KEY=your-cerebras-api-key
+```
+
+### Optional Cerebras overrides
+```bash
+CEREBRAS_TPM_BUDGET=60000  # per-minute token budget; default 60000 (below developer-tier cap)
 ```
 
 ### Optional V7 Go overrides

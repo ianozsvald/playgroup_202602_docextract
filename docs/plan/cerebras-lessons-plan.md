@@ -65,9 +65,17 @@
 
 **Files:** `extractor.py` (only if reproduction fails).
 
-**Exit criteria:**
-- Reproduction result written into this file (blocked / not blocked).
-- If blocked: test for the stale-tmp case passes.
+**Reproduction result (2026-12-12):** NOT BLOCKED.
+`open(tmp_filename, "w")` is called unconditionally at the start of every write path
+(lines 191, 293, 409, 553, 791, 899, 1040 in extractor.py). A 0-byte (or partial)
+`.tmp` is silently truncated and overwritten. The skip guard only checks
+`os.path.exists(out_filename)` (the final TSV), never the `.tmp`.
+
+The original incident was likely caused by a different mechanism (possibly a
+permissions issue or a crash on a filesystem that does not support `open("w")` on
+existing files). No code change is required.
+
+**Exit criteria:** ✅ Closed — no code change. Finding recorded above.
 
 ---
 

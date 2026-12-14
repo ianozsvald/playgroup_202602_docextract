@@ -1,13 +1,15 @@
 """
 Author: Mani Sarkar
 Created: 2026-12-11
-Scope: Unit tests for the Cerebras provider: registry sync, API client, and extractor wiring.
+Scope: Unit tests for the Cerebras provider: registry sync, API client, extractor wiring,
+       TPM pacing, and Retry-After header handling.
 """
 
 import importlib
 import os
 import subprocess
 import sys
+from collections import deque
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -246,3 +248,204 @@ class TestCerebrasExtractorIntegrationShould:
 
         ### Then
         assert backend == "cerebras"
+
+
+class TestCerebrasTPMPacingShould:
+    """Verifies the rolling-window token-per-minute budget keeps calls within quota."""
+
+    def setup_method(self) -> None:
+        import llm_cerebras
+        llm_cerebras._PACE["window"].clear()
+
+    def teardown_method(self) -> None:
+        import llm_cerebras
+        llm_cerebras._PACE["window"].clear()
+
+    def test_given_window_has_room_when_call_fits_budget_then_no_sleep(self, monkeypatch) -> None:
+        """
+        Scenario: Empty window; estimated tokens well under budget
+        Slice: cerebras-quota-pacing
+        Given an empty rolling window and a large budget
+        When _pace_before_call is called with a small token estimate
+        Then time.sleep is never called
+        """
+        ### Given
+        import llm_cerebras
+
+        sleeps: list[float] = []
+        monkeypatch.setattr(llm_cerebras.time, "sleep", lambda s: sleeps.append(s))
+
+        ### When
+        llm_cerebras._pace_before_call(100)
+
+        ### Then
+        assert sleeps == []
+
+    def test_given_window_full_when_next_call_would_exceed_budget_then_sleep_is_called(
+        self, monkeypatch
+    ) -> None:
+        """
+        Scenario: Window holds tokens equal to budget; next call overflows
+        Slice: cerebras-quota-pacing
+        Given the rolling window already holds the entire per-minute budget
+        When _pace_before_call is called with any positive estimate
+        Then time.sleep is called at least once
+        """
+        ### Given
+        import llm_cerebras
+
+        # Use a small budget so the test is deterministic
+        monkeypatch.setitem(llm_cerebras._PACE, "budget", 100)
+        # Entry 10 seconds ago carrying the full budget
+        base_now = 1_000.0
+        llm_cerebras._PACE["window"].append((base_now - 10, 100))
+
+        # time.time() returns base_now first (window still live), then post-expiry
+        time_calls = [0]
+
+        def fake_time() -> float:
+            time_calls[0] += 1
+            return base_now if time_calls[0] <= 3 else base_now + 61
+
+        sleeps: list[float] = []
+        monkeypatch.setattr(llm_cerebras.time, "time", fake_time)
+        monkeypatch.setattr(llm_cerebras.time, "sleep", lambda s: sleeps.append(s))
+
+        ### When
+        llm_cerebras._pace_before_call(1)
+
+        ### Then
+        assert len(sleeps) >= 1
+
+    def test_given_tokens_recorded_when_window_checked_then_entry_is_present(self) -> None:
+        """
+        Scenario: _record_tokens adds the actual token count to the window
+        Slice: cerebras-quota-pacing
+        Given a fresh empty window
+        When _record_tokens is called with 500
+        Then the window contains exactly one entry with 500 tokens
+        """
+        ### Given
+        import llm_cerebras
+
+        ### When
+        llm_cerebras._record_tokens(500)
+
+        ### Then
+        assert len(llm_cerebras._PACE["window"]) == 1
+        _, tokens = llm_cerebras._PACE["window"][0]
+        assert tokens == 500
+
+
+class TestCerebrasRetryAfterShould:
+    """Verifies that Retry-After headers are honoured and 503/connection paths are unchanged."""
+
+    def test_given_exception_with_retry_after_header_when_extracted_then_header_value_returned(
+        self,
+    ) -> None:
+        """
+        Scenario: 429 exception carries Retry-After: 45
+        Slice: cerebras-quota-pacing
+        Given an exception whose response headers contain retry-after: 45
+        When _retry_after_secs is called
+        Then 45 is returned
+        """
+        ### Given
+        import llm_cerebras
+
+        exc = SimpleNamespace(response=SimpleNamespace(headers={"retry-after": "45"}))
+
+        ### When
+        result = llm_cerebras._retry_after_secs(exc)
+
+        ### Then
+        assert result == 45
+
+    def test_given_exception_without_retry_after_when_extracted_then_none_returned(self) -> None:
+        """
+        Scenario: Exception has no response attribute (503 / connection error)
+        Slice: cerebras-quota-pacing
+        Given a plain exception with no response
+        When _retry_after_secs is called
+        Then None is returned
+        """
+        ### Given
+        import llm_cerebras
+
+        exc = Exception("503 service unavailable")
+
+        ### When
+        result = llm_cerebras._retry_after_secs(exc)
+
+        ### Then
+        assert result is None
+
+    def test_given_429_with_retry_after_when_call_with_backoff_runs_then_header_wait_used(
+        self, monkeypatch
+    ) -> None:
+        """
+        Scenario: Custom wait override is respected in call_with_backoff
+        Slice: cerebras-quota-pacing
+        Given get_retry_wait_secs returns 30 for the first 429
+        When call_with_backoff encounters the 429 on the first attempt
+        Then time.sleep is called with 30 (not the default 10)
+        """
+        ### Given
+        import utils
+
+        sleeps: list[float] = []
+        monkeypatch.setattr(utils.time, "sleep", lambda s: sleeps.append(s))
+
+        attempt = [0]
+
+        def flaky():
+            attempt[0] += 1
+            if attempt[0] < 2:
+                raise Exception("429 rate limited")
+            return "ok"
+
+        ### When
+        result = utils.call_with_backoff(
+            flaky,
+            "test",
+            "model",
+            retry_markers=("429",),
+            get_retry_wait_secs=lambda e: 30,
+        )
+
+        ### Then
+        assert result == "ok"
+        assert sleeps == [30]
+
+    def test_given_503_error_without_override_when_retried_then_default_backoff_used(
+        self, monkeypatch
+    ) -> None:
+        """
+        Scenario: 503 errors continue to use the existing exponential backoff
+        Slice: cerebras-quota-pacing
+        Given no get_retry_wait_secs callback
+        When call_with_backoff encounters a 503
+        Then time.sleep is called with 10 (the default first-attempt wait)
+        """
+        ### Given
+        import utils
+
+        sleeps: list[float] = []
+        monkeypatch.setattr(utils.time, "sleep", lambda s: sleeps.append(s))
+
+        attempt = [0]
+
+        def flaky():
+            attempt[0] += 1
+            if attempt[0] < 2:
+                raise Exception("503 service unavailable")
+            return "ok"
+
+        ### When
+        result = utils.call_with_backoff(
+            flaky, "test", "model", retry_markers=("503",)
+        )
+
+        ### Then
+        assert result == "ok"
+        assert sleeps == [10]

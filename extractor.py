@@ -1919,6 +1919,70 @@ async def _run_all_v7(models_to_run, v7_agent_template: str | None = None):
 #  Run summary
 # ═══════════════════════════════════════════════════════════════════
 
+_PROVIDER_TO_TSV_PREFIX: dict[str, str] = {
+    "openrouter": "openrouter",
+    "doubleword": "doubleword",
+    "google": "google",
+    "cerebras": "cerebras",
+    "v7": "v7",
+}
+
+
+def _check_stats(
+    stats_file: str = STATS_FILENAME, data_dir: str = "data"
+) -> list[dict]:
+    """Check each stats row has a matching TSV and rows_with_values matches actual count.
+
+    Returns a list of mismatch dicts (empty = clean). Never deletes or modifies files.
+    Each dict has 'issue' (missing_tsv | count_mismatch), 'provider', 'model', 'tsv_path',
+    and for count_mismatch: 'stats_rows_with_values' and 'tsv_actual_filled'.
+    """
+    mismatches: list[dict] = []
+    if not os.path.exists(stats_file):
+        return mismatches
+
+    with open(stats_file, newline="") as f:
+        for row in csv.DictReader(f):
+            provider = row.get("provider", "").strip()
+            model = row.get("model_short_name", "").strip()
+            prefix = _PROVIDER_TO_TSV_PREFIX.get(provider.lower(), provider.lower())
+            tsv_path = f"{data_dir}/playgroup_dev_extracted__{prefix}__{model}.tsv"
+
+            if not os.path.exists(tsv_path):
+                mismatches.append({
+                    "issue": "missing_tsv",
+                    "provider": provider,
+                    "model": model,
+                    "tsv_path": tsv_path,
+                })
+                continue
+
+            with open(tsv_path) as tsv_f:
+                lines = tsv_f.read().splitlines()
+
+            # A line has values when it contains at least one key=value pair
+            # that does not start with "error=" — same logic as _cerebras_tsv_counts.
+            actual_filled = sum(
+                1 for line in lines
+                if any(
+                    "=" in pair and not pair.startswith("error=")
+                    for pair in line.split("\t")
+                )
+            )
+            expected_filled = int(row.get("rows_with_values", 0))
+            if actual_filled != expected_filled:
+                mismatches.append({
+                    "issue": "count_mismatch",
+                    "provider": provider,
+                    "model": model,
+                    "tsv_path": tsv_path,
+                    "stats_rows_with_values": expected_filled,
+                    "tsv_actual_filled": actual_filled,
+                })
+
+    return mismatches
+
+
 def _print_provider_plan(provider, models, checkpoint=None):
     """Print pre-run plan for a provider group showing what will run/skip/resume."""
     to_run = []
@@ -2109,7 +2173,34 @@ async def main():
         help="Go Agent v2 project export JSON: sets agent_template_json for every V7 model in this run "
              "(overrides config_models_v7); relative paths resolve from repo root like the default filename",
     )
+    parser.add_argument(
+        "--check-stats",
+        action="store_true",
+        help="Check that every row in extraction_stats.csv has a matching TSV and that "
+             "rows_with_values matches the actual count in the file. Reports mismatches; "
+             "never deletes or modifies files. Exits 1 if any mismatch is found.",
+    )
     args = parser.parse_args()
+
+    if args.check_stats:
+        mismatches = _check_stats()
+        if not mismatches:
+            log.info("[check-stats] PASS — all {} rows in {} have matching TSVs with correct counts",
+                     sum(1 for _ in open(STATS_FILENAME, newline="") if _.strip()) - 1
+                     if os.path.exists(STATS_FILENAME) else 0,
+                     STATS_FILENAME)
+        else:
+            for m in mismatches:
+                if m["issue"] == "missing_tsv":
+                    log.error("[check-stats] MISSING TSV  provider={} model={}  expected={}",
+                              m["provider"], m["model"], m["tsv_path"])
+                else:
+                    log.error("[check-stats] COUNT MISMATCH  provider={} model={}  stats={} tsv={}  path={}",
+                              m["provider"], m["model"],
+                              m["stats_rows_with_values"], m["tsv_actual_filled"], m["tsv_path"])
+            log.error("[check-stats] FAIL — {} mismatch(es) found", len(mismatches))
+            sys.exit(1)
+        return
 
     if args.v7_agent_template:
         _v7_t = _resolve_v7_agent_template_cli_path(args.v7_agent_template)
