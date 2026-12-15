@@ -310,6 +310,8 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 
 ## Notes
 
+- **Rate limits inflate time**: retry waits after HTTP 429 / token-quota errors happen inside the timed call, so a model's `total_elapsed_secs` and avg time include them. The playground flags these models ("rate-limited ×N", "incl. rate-limit waits") from `extraction_call_log.csv`; compare latency only for models without that flag.
+- **Cerebras TPM ceiling — large docs permanently fail**: `cerebras-gpt-oss-120b` rows 5, 8, 10 (PDFs with ~93k, ~122k, ~251k prompt tokens) exceeded the Cerebras developer-tier 60k TPM cap and cannot be recovered without an upgraded plan. The model therefore scores on 8/11 documents (F1=0.73). This is a provider-tier constraint, not a code bug.
 - **Runs are idempotent**: `extractor.py` skips models whose output files already exist under `data/`
 - **Graceful shutdown**: Ctrl-C during Doubleword or V7 polling preserves checkpoints and resumes on next run
 - **All providers scored together**: `score.py` and `playground.py` automatically include any `data/playgroup_dev_extracted__*.tsv` files regardless of backend

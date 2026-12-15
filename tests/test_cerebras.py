@@ -449,3 +449,54 @@ class TestCerebrasRetryAfterShould:
         ### Then
         assert result == "ok"
         assert sleeps == [10]
+
+
+class TestCerebrasRateLimitRetryShould:
+    """Verifies every retry attempt is paced and the SDK does not hide its own retries."""
+
+    def test_given_429_then_success_when_call_llm_runs_then_pacer_runs_before_each_attempt(self, monkeypatch) -> None:
+        """
+        Scenario: A retried 429 goes back through the rolling TPM pacer
+        Slice: cerebras-rate-limit-hardening
+        Given a client that returns 429 once and then succeeds
+        When call_llm runs
+        Then the pacer is consulted for both attempts
+        """
+        ### Given
+        import llm_cerebras
+
+        monkeypatch.setenv("CEREBRAS_API_KEY", "test-key")
+        client = MagicMock()
+        client.chat.completions.create.side_effect = [
+            Exception("Error code: 429 - token_quota_exceeded"),
+            _fake_chat_response('```\n{"x": 1}\n```', prompt_tokens=5, completion_tokens=5),
+        ]
+
+        ### When
+        with patch.object(llm_cerebras, "_get_client", return_value=client), \
+             patch.object(llm_cerebras, "_pace_before_call") as pace, \
+             patch("utils.time.sleep"):
+            llm_cerebras.call_llm("cerebras-gpt-oss-120b", "PROMPT ", "doc text")
+
+        ### Then
+        assert pace.call_count == 2
+
+    def test_given_client_built_when_created_then_sdk_internal_retries_are_disabled(self, monkeypatch) -> None:
+        """
+        Scenario: Rate-limit retries are governed by our backoff, not hidden inside the SDK
+        Slice: cerebras-rate-limit-hardening
+        Given a Cerebras API key in the environment
+        When the client is built
+        Then the OpenAI client is created with max_retries=0
+        """
+        ### Given
+        import llm_cerebras
+
+        monkeypatch.setenv("CEREBRAS_API_KEY", "test-key")
+
+        ### When
+        with patch.object(llm_cerebras, "OpenAI") as openai_cls:
+            llm_cerebras._get_client()
+
+        ### Then
+        assert openai_cls.call_args.kwargs["max_retries"] == 0

@@ -141,6 +141,28 @@ def load_model_meta() -> dict:
     return meta
 
 
+RATE_LIMIT_MARKERS = ("429", "rate limit", "token_quota", "too_many_tokens")
+
+
+def load_rate_limited_calls() -> dict[str, int]:
+    """Count logged call attempts per model that failed with a rate-limit (HTTP 429) error."""
+    counts: dict[str, int] = {}
+    call_log_file = DATA_DIR / "extraction_call_log.csv"
+    if not call_log_file.exists():
+        return counts
+    with open(call_log_file) as f:
+        for row in csv.DictReader(f):
+            if row.get("status") != "error":
+                continue
+            error_text = row.get("error", "").lower()
+            if any(marker in error_text for marker in RATE_LIMIT_MARKERS):
+                name = row.get("model_short_name", "")
+                if not name:
+                    continue
+                counts[name] = counts.get(name, 0) + 1
+    return counts
+
+
 def load_extraction_stats() -> dict:
     """Load time/cost/token data using same 3-tier logic as score.py _load_stats().
 
@@ -429,6 +451,7 @@ def main():
         "model_meta": model_meta,
         "model_providers": model_providers,
         "extraction_stats": extraction_stats,
+        "rate_limited_calls": load_rate_limited_calls(),
         "doc_names": doc_names,
         "expected": expected_rows,
     }
@@ -860,6 +883,15 @@ function costTierBadge(m){
   const t = RAW.model_meta?.[m]?.tier || 'unknown'
   return `<span class="badge ${tierBadgeCls(t)}">${tierLabel(t)}</span>`
 }
+function rateLimitBadge(m){
+  const n = RAW.rate_limited_calls?.[m] || 0
+  if(!n) return ''
+  return ` <span class="badge badge-orange" title="Logged API calls that hit a rate limit (HTTP 429 / token quota). Source: extraction_call_log.csv">rate-limited ×${n}</span>`
+}
+function rateLimitTimeNote(m){
+  if(!RAW.rate_limited_calls?.[m]) return ''
+  return ` <span style="color:var(--orange);font-size:11px" title="Per-row time includes 429 retry waits, so it overstates model latency">incl. rate-limit waits</span>`
+}
 function providerLabel(m){
   const p = RAW.model_providers?.[m] || 'unknown'
   if(p==='v7') return 'V7 Go'
@@ -1013,7 +1045,7 @@ function renderRankTable(rows){
     const fieldsStr = r.fields_total > 0 ? `${r.fields_found.toFixed(1)}/${r.fields_total.toFixed(0)}` : '—'
     html += `<tr>
       <td style="color:var(--muted)">${i+1}</td>
-      <td><strong>${modelDisplayName(r.m)}</strong></td>
+      <td><strong>${modelDisplayName(r.m)}</strong>${rateLimitBadge(r.m)}</td>
       <td>${providerBadge(r.m)}</td>
       <td><strong style="color:${hsl(r.f1)}">${r.f1.toFixed(3)}</strong></td>
       <td style="color:var(--muted)">${r.precision.toFixed(3)}</td>
@@ -1024,7 +1056,7 @@ function renderRankTable(rows){
         </div>
       </td>
       <td style="color:var(--muted);font-size:12px">${fieldsStr}</td>
-      <td>${fmtTime(st?.total_elapsed_secs, st?.estimated)}</td>
+      <td>${fmtTime(st?.total_elapsed_secs, st?.estimated)}${rateLimitTimeNote(r.m)}</td>
       <td>${fmtCost(st?.total_cost_usd, st?.estimated)}</td>
       <td><span class="badge ${t.cls}">${t.label}</span></td>
       <td>${costTierBadge(r.m)}</td>
@@ -1106,6 +1138,11 @@ function renderProviderSummary(){
   notes += '<p>~ = estimated from config pricing × avg tokens. '
   notes += 'Failed = models with F1=0 (extraction failed or no parseable output). '
   notes += 'Fields = avg fields found/total per model (out of '+RAW.fields.length+' per doc × '+RAW.doc_names.length+' docs).</p>'
+  const limited = Object.entries(RAW.rate_limited_calls||{}).filter(([,n])=>n>0)
+  if(limited.length){
+    const total = limited.reduce((s,[,n])=>s+n,0)
+    notes += `<p><strong style="color:var(--orange)">Rate limits:</strong> ${total} logged calls across ${limited.length} model(s) hit HTTP 429 / token quota. Time for those models includes retry waits, so their avg time is inflated, not slower by design.</p>`
+  }
   notes += '</div>'
   document.getElementById('provider-notes').innerHTML = notes
 }
@@ -1303,7 +1340,7 @@ function renderDocHeatmap(){
       if(!pd){html += `<td><div class="hm-cell" style="background:#f1f5f9;color:#94a3b8">—</div></td>`;continue}
       const acc = pd.accuracy
       const txt = pd.is_error ? 'ERR' : pct(acc)
-      const tooltip = pd.is_error ? 'Rate limit error' : `${pd.correct}/${pd.total}`
+      const tooltip = pd.is_error ? 'API error' : `${pd.correct}/${pd.total}`
       html += `<td title="${tooltip}"><div class="hm-cell" style="background:${pd.is_error?'#fee2e2':bgAlpha(acc)};color:${pd.is_error?'#991b1b':hsl(acc)}">${txt}</div></td>`
     }
     html += '</tr>'
@@ -1516,7 +1553,7 @@ function renderDeepDive(){
 
   let html = ''
   if(pd?.is_error){
-    html = `<div class="insight insight-warn"><strong>Rate limit error</strong> — This model returned an API error for this document. No extraction was attempted.</div>`
+    html = `<div class="insight insight-warn"><strong>API error</strong> — This model returned an API error for this document (rate-limit errors are counted under Rankings → rate-limited). No extraction was attempted.</div>`
   } else {
     const acc = pd?.accuracy||0
     html = `<div style="margin-bottom:12px">
