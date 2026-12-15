@@ -155,4 +155,4 @@ datetime,provider,model_short_name,model_full_name,tier,multimodal,price_in,pric
 2026-12-11 15:41:48,Doubleword,dw-ergo,Amazon-FMR/Ergo,standard,False,0.75,2.25,1048000,11,11,0,53,187169,13234,0.170153,4.82,0.015468,11,11,11,9,9,10,11,11,9de0782e-760a-4146-89bc-9c9797ef949e
 2026-12-11 15:46:50,Doubleword,dw-minimax-m3.1-flash,MiniMaxAI/MiniMax-M3.1-Flash,standard,False,0.12,0.48,262000,11,11,0,324,157979,50632,0.043261,29.45,0.003933,11,11,11,9,9,11,11,11,b5ca64cf-fd02-46cd-a741-0abceea9cc38
 2026-12-12 02:07:05,Cerebras,cerebras-qwen-3.8-27b,qwen-3.8-27b,premium,True,0.99,1.49,,11,11,0,194.72,181704,127162,0.369358,17.7,0.033578,11,11,11,9,9,10,11,11,
-2026-12-12 12:39:38,Cerebras,cerebras-gpt-oss-120b,gpt-oss-120b,standard,False,0.35,0.75,,11,8,3,64.96,43846,5313,0.019331,5.91,0.001757,8,8,8,4,4,7,8,8,
+2026-12-14 23:17:16,Cerebras,cerebras-gpt-oss-120b,gpt-oss-120b,standard,False,0.35,0.75,,11,8,3,64.96,43846,5313,0.019331,5.91,0.001757,8,8,8,4,4,7,8,8,
