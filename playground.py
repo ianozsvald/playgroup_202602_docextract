@@ -157,6 +157,8 @@ def load_rate_limited_calls() -> dict[str, int]:
             error_text = row.get("error", "").lower()
             if any(marker in error_text for marker in RATE_LIMIT_MARKERS):
                 name = row.get("model_short_name", "")
+                if not name:
+                    continue
                 counts[name] = counts.get(name, 0) + 1
     return counts
 
@@ -1043,7 +1045,7 @@ function renderRankTable(rows){
     const fieldsStr = r.fields_total > 0 ? `${r.fields_found.toFixed(1)}/${r.fields_total.toFixed(0)}` : '—'
     html += `<tr>
       <td style="color:var(--muted)">${i+1}</td>
-      <td><strong>${modelDisplayName(r.m)}</strong></td>
+      <td><strong>${modelDisplayName(r.m)}</strong>${rateLimitBadge(r.m)}</td>
       <td>${providerBadge(r.m)}</td>
       <td><strong style="color:${hsl(r.f1)}">${r.f1.toFixed(3)}</strong></td>
       <td style="color:var(--muted)">${r.precision.toFixed(3)}</td>
