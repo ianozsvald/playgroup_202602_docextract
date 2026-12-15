@@ -122,6 +122,45 @@ class TestCheckStatsShould:
         assert m["stats_rows_with_values"] == 11
         assert m["tsv_actual_filled"] == 8
 
+    def test_given_missing_stats_file_then_no_mismatches_returned(
+        self, tmp_path
+    ) -> None:
+        """
+        Scenario: Stats CSV does not exist yet (fresh environment)
+        Slice: check-stats
+        Given no stats file on disk
+        When _check_stats runs
+        Then an empty list is returned (no crash, no false positives)
+        """
+        ### Given
+        stats_path = str(tmp_path / "extraction_stats.csv")  # does not exist
+
+        ### When
+        mismatches = extractor._check_stats(stats_path, data_dir=str(tmp_path))
+
+        ### Then
+        assert mismatches == []
+
+    def test_given_empty_stats_file_header_only_then_no_mismatches_returned(
+        self, tmp_path
+    ) -> None:
+        """
+        Scenario: Stats CSV exists but has only the header row (no model rows yet)
+        Slice: check-stats
+        Given a stats CSV with header only
+        When _check_stats runs
+        Then an empty list is returned
+        """
+        ### Given
+        stats_path = str(tmp_path / "extraction_stats.csv")
+        _write_stats(stats_path, [])  # header only, no data rows
+
+        ### When
+        mismatches = extractor._check_stats(stats_path, data_dir=str(tmp_path))
+
+        ### Then
+        assert mismatches == []
+
     def test_given_v7_model_name_with_double_underscores_then_tsv_path_constructed_correctly(
         self, tmp_path
     ) -> None:

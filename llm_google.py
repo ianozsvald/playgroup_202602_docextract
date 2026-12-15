@@ -93,6 +93,8 @@ def call_llm(
         lambda: client.chat.completions.create(
             model=api_model,
             messages=messages,
+            # reasoning_effort is the OpenAI-compat param for Gemini thinking config;
+            # extra_body={"google": {"thinking_config": {...}}} also works but is wordier.
             **({"reasoning_effort": thinking_level} if thinking_level else {}),
         ),
         label="Google",

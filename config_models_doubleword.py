@@ -614,8 +614,8 @@ DOUBLEWORD_MODELS = {
         "modalities": ["text"],
         "tier":       "premium",
         "price_in":   1.40, "price_out": 7.00,  # Async $/M from DW catalog 2026-11-10
-        "ctx":        262_000,          # TODO: verify
-        "notes":      "Kimi K3.1 Pro; verify pricing/tier/ctx/modalities",
+        "ctx":        262_000,          # DW API reported 262144 tokens (2026-11-10)
+        "notes":      "Kimi K3.1 Pro by Moonshot AI. Text-only. Pricing and ctx from DW catalog 2026-11-10.",
     },
 
     # ═══════════════════════════════════════════════════════════
@@ -659,6 +659,21 @@ DOUBLEWORD_MODELS = {
 
     "dw-qwen4-35b": {
         "model":      "Qwen/Qwen4-35B-A3B-FP8",
+        "multimodal": False,
+        "modalities": ["text"],
+        "tier":       "standard",       # TODO: verify
+        "price_in":   0.00, "price_out": 0.00,  # TODO: fill from pricing page
+        "ctx":        262_000,
+        "notes":      "",
+        "auto_added": True,
+    },
+
+    # ═══════════════════════════════════════════════════════════
+    #  AUTO-ADDED 2026-12-15 — prices/tier/ctx need review
+    # ═══════════════════════════════════════════════════════════
+
+    "dw-deepseek-v4.1-flash-1214": {
+        "model":      "deepseek-ai/DeepSeek-V4.1-Flash-1214",
         "multimodal": False,
         "modalities": ["text"],
         "tier":       "standard",       # TODO: verify
