@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a **multi-model LLM benchmark** that extracts structured fields from UK charity financial PDFs. It compares dozens of models across three backends:
 - **OpenRouter** (39 models, sync)
-- **Doubleword Batch API** (42 registry entries, 21 active, async with checkpoints)
+- **Doubleword Batch API** (44 registry entries, 44 active, async with checkpoints)
 - **V7 Go** (32 models, async entity API with checkpoints)
 
 The benchmark scores each model using F1/Precision/Recall and generates an interactive HTML playground for analysis.
@@ -133,7 +133,7 @@ All backends share a common interface in `extractor.py` but have different execu
 | File | Backend | Auto-sync? | Model Count |
 |------|---------|------------|-------------|
 | `config_models_openrouter.py` | OpenRouter | ❌ Manual | 39 |
-| `config_models_doubleword.py` | Doubleword | ⚠️ **Partial** (new-model stubs auto-added; pricing manual) | 42 (21 active) |
+| `config_models_doubleword.py` | Doubleword | ⚠️ **Partial** (new-model stubs auto-added; pricing manual) | 44 |
 | `config_models_v7.py` | V7 Go | ❌ Manual | 32 |
 | `config_models_google.py` | Google DeepMind | ❌ Manual | 14 (12 active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated) |
 | `config_models_cerebras.py` | Cerebras | ⚠️ Manual trigger (`sync_cerebras_models.py --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
