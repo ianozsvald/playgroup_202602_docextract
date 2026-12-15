@@ -88,7 +88,7 @@ def _get_client() -> OpenAI:
         base_url=BASE_URL,
         api_key=_get_api_key(),
         timeout=60.0,
-        max_retries=2,
+        max_retries=0,
     )
 
 
@@ -130,11 +130,16 @@ def call_llm(
         {"role": "user", "content": prompt},
     ]
 
-    _pace_before_call(len(prompt) // 4)
     client = _get_client()
+    estimated_tokens = len(prompt) // 4
+
+    def _attempt() -> Any:
+        _pace_before_call(estimated_tokens)
+        return client.chat.completions.create(model=api_model, messages=messages)
+
     t0 = time.time()
     response = utils.call_with_backoff(
-        lambda: client.chat.completions.create(model=api_model, messages=messages),
+        _attempt,
         label="Cerebras",
         model_name=api_model,
         retry_markers=RETRY_MARKERS,
