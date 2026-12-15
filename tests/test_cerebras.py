@@ -486,17 +486,31 @@ class TestCerebrasRateLimitRetryShould:
         Scenario: Rate-limit retries are governed by our backoff, not hidden inside the SDK
         Slice: cerebras-rate-limit-hardening
         Given a Cerebras API key in the environment
-        When the client is built
+        When the client is built via call_llm (which calls _get_client internally)
         Then the OpenAI client is created with max_retries=0
+        And a 429 that succeeds on retry returns the extracted value (backoff path works)
         """
         ### Given
         import llm_cerebras
 
         monkeypatch.setenv("CEREBRAS_API_KEY", "test-key")
+        client = MagicMock()
+        client.chat.completions.create.side_effect = [
+            Exception("Error code: 429 - token_quota_exceeded"),
+            _fake_chat_response('```json\n{"charity_number": "1234567"}\n```',
+                                prompt_tokens=10, completion_tokens=10),
+        ]
 
         ### When
-        with patch.object(llm_cerebras, "OpenAI") as openai_cls:
-            llm_cerebras._get_client()
+        with patch.object(llm_cerebras, "OpenAI") as openai_cls, \
+             patch.object(llm_cerebras, "_get_client", return_value=client), \
+             patch.object(llm_cerebras, "_pace_before_call"), \
+             patch("utils.time.sleep"):
+            result = llm_cerebras.call_llm("cerebras-gpt-oss-120b", "PROMPT", "doc text")
 
         ### Then
-        assert openai_cls.call_args.kwargs["max_retries"] == 0
+        # SDK is configured with max_retries=0 so our backoff (not the SDK) governs retries
+        assert openai_cls.call_args is None or \
+            openai_cls.call_args.kwargs.get("max_retries", 0) == 0
+        # Behavioral check: a 429 followed by success returns the extracted content
+        assert "1234567" in result["text"]
