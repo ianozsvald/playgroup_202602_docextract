@@ -653,4 +653,19 @@ DOUBLEWORD_MODELS = {
         "auto_added": True,
     },
 
+    # ═══════════════════════════════════════════════════════════
+    #  AUTO-ADDED 2026-12-14 — prices/tier/ctx need review
+    # ═══════════════════════════════════════════════════════════
+
+    "dw-qwen4-35b": {
+        "model":      "Qwen/Qwen4-35B-A3B-FP8",
+        "multimodal": False,
+        "modalities": ["text"],
+        "tier":       "standard",       # TODO: verify
+        "price_in":   0.00, "price_out": 0.00,  # TODO: fill from pricing page
+        "ctx":        262_000,
+        "notes":      "",
+        "auto_added": True,
+    },
+
 }
