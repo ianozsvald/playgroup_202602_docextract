@@ -265,4 +265,16 @@ NEBIUS_MODELS: dict[str, dict] = {
         "thinking_level": None,
         "notes": "DeepSeek V4.1 Flash fast variant (1017) from DeepSeek AI on Nebius Token Factory. Pricing to be confirmed.",
     },
+    # ── Problematic models (moved to bottom) ─────────────────────────────────
+    "nebius-Qwen/Qwen3-Embedding-8B": {
+        "model": "Qwen/Qwen3-Embedding-8B",
+        "multimodal": False,
+        "modalities": ["text"],
+        "tier": "unknown",
+        "price_in": 0,
+        "price_out": 0,
+        "ctx": None,
+        "thinking_level": None,
+        "notes": "Qwen3 Embedding 8B — embedding model, not a chat LLM. API returns no usable JSON output for extraction. Moved to bottom; skip for --all-nebius runs.",
+    },
 }
