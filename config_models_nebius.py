@@ -45,17 +45,6 @@ NEBIUS_MODELS: dict[str, dict] = {
         "thinking_level": None,
         "notes": "Gemma 3 27B Instruct from Google on Nebius Token Factory. Pricing to be confirmed.",
     },
-    "nebius-Qwen/Qwen3-Embedding-8B": {
-        "model": "Qwen/Qwen3-Embedding-8B",
-        "multimodal": False,
-        "modalities": ["text"],
-        "tier": "unknown",
-        "price_in": 0,
-        "price_out": 0,
-        "ctx": None,
-        "thinking_level": None,
-        "notes": "Qwen3 Embedding 8B — embedding model, not a chat LLM. Likely unsuitable for extraction. Pricing to be confirmed.",
-    },
     "nebius-openai/gpt-oss-120b": {
         "model": "openai/gpt-oss-120b",
         "multimodal": False,

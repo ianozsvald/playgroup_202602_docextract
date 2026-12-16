@@ -160,4 +160,3 @@ datetime,provider,model_short_name,model_full_name,tier,multimodal,price_in,pric
 2026-12-16 14:13:33,Nebius,nebius-thinkingmachines/Inkling-2-Small,thinkingmachines/Inkling-2-Small,unknown,False,0,0,,11,11,0,191.39,182124,32672,0.0,17.4,0.0,11,11,11,9,9,10,11,11,
 2026-12-16 14:14:24,Nebius,nebius-moonshotai/Kimi-K3,moonshotai/Kimi-K3,unknown,False,0,0,,11,11,0,50.8,160279,10935,0.0,4.62,0.0,11,11,11,9,9,10,11,11,
 2026-12-16 14:16:48,Nebius,nebius-google/gemma-3-27b-it,google/gemma-3-27b-it,unknown,False,0,0,,11,10,1,83.29,113906,1503,0.0,7.57,0.0,10,10,10,7,7,9,10,10,
-2026-12-16 14:16:55,Nebius,nebius-Qwen/Qwen3-Embedding-8B,Qwen/Qwen3-Embedding-8B,unknown,False,0,0,,11,0,11,0.0,0,0,0.0,0.0,0.0,0,0,0,0,0,0,0,0,
