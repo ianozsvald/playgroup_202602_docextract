@@ -10,8 +10,8 @@ Browse results **without cloning** — mirrors of this repo’s playground on [n
 
 | What | Link |
 |------|------|
-| **Playground archive** (28 snapshots, embedded viewer) | [Open archive](https://neomatrix369.github.io/demos/playgroup-202602-docextract/) |
-| **Hosted latest playground** (141 scored runs) | [Latest snapshot](https://neomatrix369.github.io/demos/playgroup-202602-docextract/latest/) |
+| **Playground archive** (29 snapshots, embedded viewer) | [Open archive](https://neomatrix369.github.io/demos/playgroup-202602-docextract/) |
+| **Hosted latest playground** (164 scored runs) | [Latest snapshot](https://neomatrix369.github.io/demos/playgroup-202602-docextract/latest/) |
 | **Project write-up** (findings & methodology) | [Project page](https://neomatrix369.github.io/pages/playgroup-202602-docextract.html) |
 | **Doubleword extraction guide** (video + walkthrough) | [Guide](https://neomatrix369.github.io/demos/playgroup-202602-docextract/extractor-all-doubleword.html) |
 
@@ -27,7 +27,7 @@ Browse results **without cloning** — mirrors of this repo’s playground on [n
 
 ## Key Findings
 
-> **Provider aggregates below** match `python score.py` over every `data/*_dev_extracted__*.tsv` file present on **2026-12-15** (**141** scored runs: **46** counted as OpenRouter — 39 under `playgroup_dev_extracted__openrouter__*.tsv` plus **7** legacy paths without a provider segment, which `score.py` treats as OpenRouter — plus **48** Doubleword, **33** V7, **12** Google, and **2** Cerebras). **Registries:** 39 OpenRouter keys, 44 Doubleword models (44 active; Async prices filled 2026-09-11 and re-checked against the live API `1h` tariff on 2026-12-11; 5 stubs auto-added: `dw-ergo`, `dw-minimax-m3.1-flash`, `dw-flint`, `dw-qwen4-35b`, `dw-deepseek-v4.1-flash-1214`), 32 V7 keys, 14 Google keys (12 active, 2 deprecated), 2 Cerebras keys — see `config_models_*.py`. Refresh numbers and [which-models-extracted-playground.html](which-models-extracted-playground.html) after new extractions: `python score.py` (check the printed **Provider summary**), then `python playground.py`.
+> **Provider aggregates below** match `python score.py` over every `data/*_dev_extracted__*.tsv` file present on **2026-12-16** (**164** scored runs: **46** counted as OpenRouter — 39 under `playgroup_dev_extracted__openrouter__*.tsv` plus **7** legacy paths without a provider segment, which `score.py` treats as OpenRouter — plus **48** Doubleword, **33** V7, **12** Google, **2** Cerebras, and **23** Nebius). **Registries:** 39 OpenRouter keys, 44 Doubleword models (44 active; Async prices filled 2026-09-11 and re-checked against the live API `1h` tariff on 2026-12-11; 5 stubs auto-added: `dw-ergo`, `dw-minimax-m3.1-flash`, `dw-flint`, `dw-qwen4-35b`, `dw-deepseek-v4.1-flash-1214`), 32 V7 keys, 14 Google keys (12 active, 2 deprecated), 2 Cerebras keys, 24 Nebius keys (23 chat + 1 embedding, all stubs) — see `config_models_*.py`. Refresh numbers and [which-models-extracted-playground.html](which-models-extracted-playground.html) after new extractions: `python score.py` (check the printed **Provider summary**), then `python playground.py`.
 
 **V7 Go** is a third extraction backend (optional). Completed runs write `data/playgroup_dev_extracted__v7__*.tsv`; `python score.py` and the playground score them like OpenRouter and Doubleword.
 
@@ -35,15 +35,18 @@ Browse results **without cloning** — mirrors of this repo’s playground on [n
 
 | Provider | Models | Active | Failed | Avg F1 | Best F1 | Best Model | Avg Fields | Avg Time(s) | Avg Cost($) |
 |----------|--------|--------|--------|--------|---------|------------|------------|-------------|-------------|
-| Doubleword | 48 | 46 | 2 | 0.839 | 0.948 | dw-muse-spark-open | 66.4/85 (78%) | 666.4 | 0.0786 |
-| OpenRouter | 46 | 33 | 13 | 0.788 | 0.946 | gemini-3-pro | 59.9/85 (71%) | 1,037.9 | 0.1584 |
-| V7 Go | 33 | 33 | 0 | 0.833 | 0.852 | gpt4-1† | 62.8/85 (74%) | 123.8 | 0.0000 |
 | Google | 12 | 12 | 0 | 0.940 | 0.944 | google-gemini-3.8-flash | 77.3/85 (91%) | 158.0 | 0.2620 |
+| Nebius | 23 | 23 | 0 | 0.901 | 0.952 | nebius-zai-org__GLM-5.2 | 72.1/85 (85%) | — | — |
+| Doubleword | 48 | 46 | 2 | 0.839 | 0.948 | dw-muse-spark-open | 66.4/85 (78%) | 666.4 | 0.0786 |
 | Cerebras | 2 | 2 | 0 | 0.838 | 0.947 | cerebras-qwen-3.8-27b | 64.7/85 (76%) | 129.8 | 0.1943 |
+| V7 Go | 33 | 33 | 0 | 0.833 | 0.852 | gpt4-1† | 62.8/85 (74%) | 123.8 | 0.0000 |
+| OpenRouter | 46 | 33 | 13 | 0.788 | 0.946 | gemini-3-pro | 59.9/85 (71%) | 1,037.9 | 0.1584 |
 
 † Same short label as `score.py` / the playground; TSV filenames and `extraction_stats.csv` use the full id `v7-go-agent-v2__gpt4-1`. **V7 cost** stays **0** in these aggregates until you set `price_in` / `price_out` in `config_models_v7.py`; **`batch_id`** in CSV is synthetic — see [V7 Go — Timing and cost](#v7-go--timing-and-cost).
 
 Doubleword’s snapshot **average** F1 among active models (0.839) edges OpenRouter’s (0.788), and Doubleword holds the highest **single-model** F1 (`dw-muse-spark-open`, 0.948 — global #1). `dw-deepseek-v4-pro-0813` is 2nd (0.947); OpenRouter’s `gemini-3-pro` is 3rd (0.946); `kimi-k3` and `kimi-k2.6` rank 4th/5th (0.944). **Google (direct)** benchmarks **12 active models** averaging F1 **0.940** (no failures); `google-gemini-3.8-flash` ties at rank 6 (F1=0.944); new `dw-kimi-k3.1-pro` enters at rank 8 (F1=0.944). **V7** averages **0.833** F1 with **no** failed runs among the 33 scored files. OpenRouter’s average is still reduced by free-tier failures; Doubleword’s average cost per active model (~$0.079) is lower than OpenRouter’s (~$0.158). V7 dollar totals stay at zero until pricing is mirrored into config (see [Auto-Sync Pricing](#auto-sync-pricing)).
+
+**Nebius Token Factory** (23 chat models benchmarked 2026-12-16) ranks `nebius-zai-org__GLM-5.2` global #1 at F1 0.952 — the new top of the leaderboard. Provider average F1 is **0.901** (2nd among all 6 providers), with 0 failed runs. Nebius pricing not yet set in `config_models_nebius.py`, so time/cost show as `—` in the playground and `python score.py`. `nebius-Qwen/Qwen3-Embedding-8B` is excluded from `--all-nebius` runs (embedding model; moved to bottom of registry).
 
 **Cerebras** (2 models, one run each) ranks `cerebras-qwen-3.8-27b` second overall at F1 0.947 (0.948 is `dw-muse-spark-open`), on 11 of 11 rows after a retry filled a blank row. It is one of the more expensive models per run ($0.369 vs the ~$0.079 Doubleword average). `cerebras-gpt-oss-120b` scores F1 0.729 on **8 of 11 rows**: its last 3 rows failed with Cerebras token-quota (429) errors and then dropped connections, even after retries, so its F1 is partial-coverage and not comparable with full-coverage models.
 
@@ -53,17 +56,17 @@ Historical `gemini-2.0-flash`, `gemini-2.5-flash`, `gemini-3-flash`, and `gemini
 
 | Rank | Model | Provider | F1 | Precision | Recall | Fields Found |
 |------|-------|----------|----|-----------|--------|-------------|
-| 1 | dw-muse-spark-open | Doubleword | 0.948 | 0.975 | 0.922 | 78.4/85 (92%) |
-| 2 | dw-deepseek-v4-pro-0813 | Doubleword | 0.947 | 0.975 | 0.920 | 78.2/85 (92%) |
-| 3 | gemini-3-pro | OpenRouter | 0.946 | 0.975 | 0.918 | 78.1/85 (92%) |
-| 4 | kimi-k3 | OpenRouter | 0.944 | 0.975 | 0.916 | 77.8/85 (92%) |
-| 5 | kimi-k2.6 | OpenRouter | 0.944 | 0.975 | 0.915 | 77.8/85 (92%) |
+| 1 | nebius-zai-org__GLM-5.2 | Nebius | 0.952 | 0.975 | 0.929 | 79.0/85 (93%) |
+| 2 | nebius-Qwen__Qwen3.8-27B | Nebius | 0.949 | 0.975 | 0.923 | 78.5/85 (92%) |
+| 3 | dw-muse-spark-open | Doubleword | 0.948 | 0.975 | 0.922 | 78.4/85 (92%) |
+| 3 | nebius-meta-models__muse-spark-open | Nebius | 0.948 | 0.975 | 0.922 | 78.4/85 (92%) |
+| 5 | nebius-thinkingmachines__Inkling-2-Small | Nebius | 0.947 | 0.975 | 0.921 | 78.3/85 (92%) |
 
-*(No V7 or Google direct model in the global top five on 2026-11-09; best Google run is **google-gemini-3.8-flash** at F1 **0.944** (rank 6, tied with kimi-k2.6 and glm-5.3-flash); new **dw-kimi-k3.1-pro** enters at rank 8 (F1=0.944); best V7 run is **gpt4-1** at F1 **0.852** — run `python score.py` for the full sort.)*
+*(Best Google run: **google-gemini-3.8-flash** at F1 **0.944** (rank ~12); best V7 run: **gpt4-1** at F1 **0.852**; Nebius pricing not yet set — time/cost show as `—`. Run `python score.py` for the full sort.)*
 
 **Takeaways:**
 
-- **Doubleword holds 5 of the global top 10** (ranks 1, 2, 8, 9, 10). `dw-muse-spark-open` (F1=0.948) is global #1; `dw-deepseek-v4-pro-0813` is 2nd (0.947); OpenRouter's `gemini-3-pro` is 3rd (0.946); `kimi-k3` and `kimi-k2.6` are 4th/5th (0.944); **Google's `google-gemini-3.8-flash`** ties at 6th (F1=0.944) alongside `glm-5.3-flash` (OpenRouter); new **`dw-kimi-k3.1-pro`** enters at 8th (F1=0.944); `dw-qwen3.8-27b` is 9th (0.943); `dw-deepseek-v4.1-flash-1017` is 10th (0.943). OpenRouter holds 3 of the top 10; **Google direct holds 1 of the global top 10**.
+- **Nebius holds 4 of the global top 5** after the 2026-12-16 full benchmark. `nebius-zai-org__GLM-5.2` (F1=0.952) is global #1; `nebius-Qwen__Qwen3.8-27B` is 2nd (0.949); `dw-muse-spark-open` and `nebius-meta-models__muse-spark-open` tie at 3rd (0.948); `nebius-thinkingmachines__Inkling-2-Small` is 5th (0.947). Nebius averages F1 **0.901** across 23 chat models with **0 failures** — ranking 2nd among all 6 providers by average F1. **Doubleword** still holds ranks 3, 8–10 and the highest single-model Doubleword result (`dw-muse-spark-open`, 0.948). **Google direct** averages F1 0.940 (12 models, 0 failures), best at `google-gemini-3.8-flash` (0.944).
 - **46 of 48 Doubleword models produced usable results.** Standard text LLMs score F1 0.824–0.948. Newest additions: `dw-ergo` (F1=0.939) and `dw-minimax-m3.1-flash` (F1=0.924). `dw-flint` has no result: Doubleword blocks batch access to it with a routing rule (HTTP 403). Three OCR-specialist models were benchmarked: `dw-olmocr-2-7b-1025` (F1=0.090), `dw-lightonocr-2-1b-bbox-soup` (F1=0.000), and `dw-deepseek-ocr-2` (F1=0.335 via the **two-step OCR→extract** pipeline — step 1: OCR images → markdown via DeepSeek-OCR-2; step 2: markdown → JSON via `dw-qwen3-5-4b`; configured via `two_step_ocr` + `ocr_extract_model` in `config_models_doubleword.py`). Two models returned empty/zero-F1 results on the 2026-10-22 snapshot: `dw-qwen3.5-397b` and `dw-lightonocr-2-1b-bbox-soup`.
 - **Free-tier models universally failed** on this task — the 15 zero-score runs are either free-tier or had context/format issues. This includes `llama-3.3-70b-free`, `gemma-3-27b-free`, `gemma-3n-free`, and others.
 - **Precision is consistently high across scoring models** (0.96–0.97), meaning when models extract a field, they're usually correct. The differentiator is recall — whether they find all fields.
