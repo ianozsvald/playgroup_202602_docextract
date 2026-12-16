@@ -2079,6 +2079,7 @@ _PROVIDER_TO_TSV_PREFIX: dict[str, str] = {
     "google": "google",
     "cerebras": "cerebras",
     "v7": "v7",
+    "nebius": "nebius",
 }
 
 
@@ -2100,7 +2101,8 @@ def _check_stats(
             provider = row.get("provider", "").strip()
             model = row.get("model_short_name", "").strip()
             prefix = _PROVIDER_TO_TSV_PREFIX.get(provider.lower(), provider.lower())
-            tsv_path = f"{data_dir}/playgroup_dev_extracted__{prefix}__{model}.tsv"
+            safe_model = model.replace("/", "__")
+            tsv_path = f"{data_dir}/playgroup_dev_extracted__{prefix}__{safe_model}.tsv"
 
             if not os.path.exists(tsv_path):
                 mismatches.append({
