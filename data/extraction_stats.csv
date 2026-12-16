@@ -180,3 +180,5 @@ datetime,provider,model_short_name,model_full_name,tier,multimodal,price_in,pric
 2026-12-16 15:33:39,Nebius,nebius-zai-org/GLM-5.4,zai-org/GLM-5.4,unknown,False,0,0,,11,10,1,88.43,157904,7047,0.0,8.04,0.0,10,10,10,8,8,9,10,10,
 2026-12-16 15:34:44,Nebius,nebius-deepseek-ai/DeepSeek-V4.1-Flash-1017-fast,deepseek-ai/DeepSeek-V4.1-Flash-1017-fast,unknown,False,0,0,,11,11,0,64.52,159912,30370,0.0,5.87,0.0,11,11,11,9,9,10,11,11,
 2026-12-16 15:34:49,Nebius,nebius-Qwen/Qwen3-Embedding-8B,Qwen/Qwen3-Embedding-8B,unknown,False,0,0,,11,0,11,0.0,0,0,0.0,0.0,0.0,0,0,0,0,0,0,0,0,
+2026-12-16 17:31:51,Doubleword,dw-deepseek-v4.1-flash-1214,deepseek-ai/DeepSeek-V4.1-Flash-1214,standard,False,0.0,0.0,262000,11,11,0,24,160121,12061,0.0,2.18,0.0,11,11,11,9,9,10,11,11,32d95fad-6f7e-46ac-9067-2ac8f917d74e
+2026-12-16 17:33:46,Doubleword,dw-qwen4-35b,Qwen/Qwen4-35B-A3B-FP8,standard,False,0.0,0.0,262000,11,10,1,125,107846,26393,0.0,11.36,0.0,10,10,10,8,8,9,10,10,599ee084-e014-4fde-83bb-0afad4142cc3
