@@ -191,7 +191,7 @@ Reads `data/playgroup_dev_in.tsv`, sends each row to `claude-3.5-haiku`, and pri
 
 ### 3. Run extraction across one or more models
 
-Pass one or more model names as arguments, or omit to run all registered models. The backend is **auto-detected from the model registries** in `config_models_*.py`: keys in `DOUBLEWORD_MODELS` use the Doubleword Batch API (async), keys in `V7_MODELS` use the V7 Go entity API (async), and keys in `OPENROUTER_MODELS` use OpenRouter (sync). Runs are idempotent — if the output file already exists for a model, that model is skipped.
+Pass one or more model names as arguments, or omit to run all registered models. The backend is **auto-detected from the model registries** in `config_models_*.py`: keys in `DOUBLEWORD_MODELS` use the Doubleword Batch API (async), keys in `V7_MODELS` use the V7 Go entity API (async), keys in `NEBIUS_MODELS` use the Nebius Token Factory API (sync), and keys in `OPENROUTER_MODELS` use OpenRouter (sync). Runs are idempotent — if the output file already exists for a model, that model is skipped.
 
 ```bash
 # One OpenRouter model
@@ -237,6 +237,10 @@ python extractor.py --all-google
 # `python sync_cerebras_models.py --write`, which needs CEREBRAS_API_KEY)
 python extractor.py --all-cerebras
 
+# Nebius Token Factory models (registry key nebius-*; populate the registry first with
+# `python sync_nebius_models.py --write`, which needs NEBIUS_TOKEN_FACTORY_KEY)
+python extractor.py --all-nebius
+
 # Re-submit only rows that failed in the previous run (merges back into existing output files; Cerebras re-calls only error/blank rows)
 python extractor.py --retry-failed
 
@@ -258,7 +262,8 @@ Each run prints a per-provider plan (which models will run, skip, or resume) and
 | `data/playgroup_dev_extracted__openrouter__<model>.tsv` | OpenRouter extraction output |
 | `data/playgroup_dev_extracted__doubleword__<model>.tsv` | Doubleword batch output |
 | `data/playgroup_dev_extracted__v7__<model>.tsv` | V7 Go entity-run output |
-| `data/extraction_stats.csv` | Cumulative run stats: `provider` ∈ {`openrouter`, `doubleword`, `v7`}, row counts, fields, time, cost; `batch_id` is the Doubleword batch id or a **V7 synthetic** id (see [V7 Go — Timing and cost](#v7-go--timing-and-cost)) |
+| `data/playgroup_dev_extracted__nebius__<model>.tsv` | Nebius Token Factory output (`/` in model key replaced with `__`) |
+| `data/extraction_stats.csv` | Cumulative run stats: `provider` ∈ {`openrouter`, `doubleword`, `v7`, `nebius`}, row counts, fields, time, cost; `batch_id` is the Doubleword batch id or a **V7 synthetic** id (see [V7 Go — Timing and cost](#v7-go--timing-and-cost)) |
 | `data/extraction_call_log.csv` | Per-row call log |
 | `data/.doubleword_checkpoints.json` | Doubleword batch resume state |
 | `data/.doubleword_failed_rows.json` | Failed row indices for `--retry-failed` (Doubleword) |
@@ -345,7 +350,7 @@ python score.py data/playgroup_dev_extracted__v7__v7-go-agent-v2__claude-sonnet.
 | `llm_doubleword.py` | LLM client for Doubleword Batch API (async, direct batch management with checkpoint/resume). OCR models receive PDF pages as base64-encoded images via PyMuPDF; reasoning-model `<think>` blocks are stripped before JSON extraction. |
 | `llm_v7.py` | LLM client for [V7 Go](https://docs.go.v7labs.com/) (async HTTP: create entity per row, poll until output field ready; Go Agent v2: empty entity body, PDF upload, multi-field merge). Resolves file field and parent entity with guardrails; logs diagnostics for unavailable-model skips. Same orchestration hooks as `llm_doubleword.py` (`submit_batch`, `poll_batch`, `download_results`, checkpoints). |
 | `extraction_and_prompt_example.py` | Simple single-model extraction loop, good for prompt experiments. |
-| `extractor.py` | Unified extraction runner. Auto-detects backend from registries (`DOUBLEWORD_MODELS`, `V7_MODELS`, `OPENROUTER_MODELS`, `GOOGLE_MODELS`, `CEREBRAS_MODELS`). At startup (for DW runs) auto-adds new DW API models as stubs; full docs pricing sync still disabled (`SKIP_DOUBLEWORD_SYNC=1`). Doubleword and V7 use async polling with checkpoint/resume; OpenRouter and Google are sync per row. Graceful Ctrl-C preserves checkpoints. Truncates OCR text to model context window (conservative 3 chars/token estimate). Doubleword: downloads DW error files for pre-processing rejections. Flags: `--completion-window`, `--all-doubleword`, `--all-openrouter`, `--all-v7`, `--v7-agent-template`, `--all-google`, `--all-cerebras`, `--retry-failed`. |
+| `extractor.py` | Unified extraction runner. Auto-detects backend from registries (`DOUBLEWORD_MODELS`, `V7_MODELS`, `OPENROUTER_MODELS`, `GOOGLE_MODELS`, `CEREBRAS_MODELS`, `NEBIUS_MODELS`). At startup (for DW runs) auto-adds new DW API models as stubs; full docs pricing sync still disabled (`SKIP_DOUBLEWORD_SYNC=1`). Doubleword and V7 use async polling with checkpoint/resume; OpenRouter, Google, Cerebras, and Nebius are sync per row. Graceful Ctrl-C preserves checkpoints. Truncates OCR text to model context window (conservative 3 chars/token estimate). Doubleword: downloads DW error files for pre-processing rejections. Flags: `--completion-window`, `--all-doubleword`, `--all-openrouter`, `--all-v7`, `--v7-agent-template`, `--all-google`, `--all-cerebras`, `--all-nebius`, `--retry-failed`. |
 | `llm_google.py` | LLM client for Google DeepMind Gemini API (synchronous, via `google-genai` SDK). Requires `GEMINI_API_KEY`. Handles retries, usage tracking, and `<think>` block stripping for reasoning models. |
 | `config_models_google.py` | Google DeepMind model registry — 14 entries (12 active: 3 baselines + 9 thinking-level sweep variants `*-think-low/medium/high`; 2 deprecated → 3.1-pro / 3.8-flash). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `llm_google.py`. Prices are USD/M from [ai.google.dev/gemini-api/docs/pricing](https://ai.google.dev/gemini-api/docs/pricing). |
 | `sync_doubleword_models.py` | Syncs Doubleword model data. **New-model auto-add**: called by `extractor.py` at startup with `write=True` — appends stubs for API models not yet in config. **Full docs pricing sync**: disabled by default (`SKIP_DOUBLEWORD_SYNC=1`) because docs identifiers don't match batch API. Run standalone to reset to docs version. Run with `--diff` for dry-run new/gone report (no file writes); `--probe-api` to dump raw API model list. |
@@ -431,6 +436,16 @@ Developer tier (self-serve, pay-as-you-go) exposes exactly two models via `/v1/m
 Populate the registry before first use: `python sync_cerebras_models.py --write` (needs `CEREBRAS_API_KEY`).
 
 **Latest run (2026-12-15):** `cerebras-qwen-3.8-27b` — 11 of 11 rows after retry, F1 0.947, $0.369 total. `cerebras-gpt-oss-120b` — 8 of 11 rows, F1 0.729, $0.019 total; rows 5, 8, 10 have prompts of ~93k, ~122k, and ~251k tokens respectively, all exceeding the Cerebras developer-tier 60k tokens-per-minute cap. These rows **cannot succeed** on this tier regardless of wait time — they are a provider-tier ceiling, not a transient quota hit. Accepted at 8/11; upgrade to a higher Cerebras tier or use a different provider to process those three large PDFs.
+
+#### Nebius Token Factory (`config_models_nebius.py`)
+
+Prefixed with `nebius-{org}/{model}` (the `/` is preserved in-memory; output filenames replace it with `__`). **24 models** served via the Nebius Token Factory OpenAI-compatible API (`https://api.studio.nebius.ai/v1`). Requires `NEBIUS_TOKEN_FACTORY_KEY`. Runs are synchronous (one request per row), same as OpenRouter, Google, and Cerebras. All 24 entries are stubs with `price_in: 0 / price_out: 0 / tier: "unknown"` — set pricing manually after confirming rates.
+
+Known embedding model (will fail at extraction time — skip or remove): `nebius-Qwen/Qwen3-Embedding-8B`. Known multimodal (image inputs): `nebius-nvidia/Nemotron-3.5-Super-VL`.
+
+Populate/refresh the registry: `python sync_nebius_models.py --write` (needs `NEBIUS_TOKEN_FACTORY_KEY`). To list live model IDs without writing: `python sync_nebius_models.py --probe`.
+
+**Smoke test (2026-12-16):** `nebius-deepseek-ai/DeepSeek-V4-Pro-0813` — 11/11 rows, all 8 fields found (cost $0.00 — pricing not yet set in registry).
 
 
 ### Frontend (Doc Risk Auditor prototype)
