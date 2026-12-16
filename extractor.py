@@ -14,8 +14,10 @@ from datetime import datetime
 
 import llm_cerebras
 import llm_google
+import llm_nebius
 import llm_openrouter
 from config_models_cerebras import CEREBRAS_MODELS
+from config_models_nebius import NEBIUS_MODELS
 from config_models_doubleword import DOUBLEWORD_MODELS
 from config_models_google import GOOGLE_MODELS
 from config_models_openrouter import OPENROUTER_MODELS
@@ -74,7 +76,7 @@ The raw text from the document follows:
 ADDRESS_FIELDS = {"address__postcode", "address__post_town", "address__street_line"}
 NUMERIC_FIELDS = {"income_annually_in_british_pounds", "spending_annually_in_british_pounds"}
 
-ALL_MODELS = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS, **CEREBRAS_MODELS}
+ALL_MODELS = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS, **CEREBRAS_MODELS, **NEBIUS_MODELS}
 
 
 def _mod_tag(multimodal):
@@ -636,6 +638,158 @@ def _run_cerebras(model_short_name, retry_failed=False):
     _atomic_upsert_rows(STATS_FILENAME, stats_fields, "Cerebras", model_short_name, [stats_row])
     if rows_with_values == 0:
         raise RuntimeError(f"[Cerebras] '{model_short_name}' produced no usable rows; preserved temporary output and stopped before scoring")
+    os.replace(tmp_filename, out_filename)
+    return "completed"
+
+
+
+def _nebius_failed_row_indices(tsv_lines: list[str]) -> set[int]:
+    # Row indices to retry: error line or blank line.
+    return {i for i, line in enumerate(tsv_lines) if not line or line.startswith("error=")}
+
+
+def _nebius_tsv_counts(tsv_lines: list[str]) -> tuple[int, int, dict[str, int]]:
+    # Rows with values, empty rows, per-field fill counts.
+    rows_with_values = 0
+    field_counts: dict[str, int] = {}
+    for line in tsv_lines:
+        keys = [pair.split("=", 1)[0] for pair in line.split("\t") if "=" in pair and not pair.startswith("error=")]
+        if not keys:
+            continue
+        rows_with_values += 1
+        for key in keys:
+            field_counts[key] = field_counts.get(key, 0) + 1
+    return rows_with_values, len(tsv_lines) - rows_with_values, field_counts
+
+
+def _run_nebius(model_short_name, retry_failed=False):
+    # Run extraction for one Nebius Token Factory model.
+    # Returns status: 'completed', 'skipped', or 'failed'.
+    model_cfg = NEBIUS_MODELS[model_short_name]
+    model = model_cfg["model"]
+    multimodal = model_cfg["multimodal"]
+    max_ctx_tokens = model_cfg.get("ctx")
+    safe_name = model_short_name.replace("/", "__")
+    out_filename = f"data/playgroup_dev_extracted__nebius__{safe_name}.tsv"
+    tmp_filename = out_filename + ".tmp"
+
+    retry_rows = None  # None = call every row
+    prior_tsv_lines: list[str] = []
+    if os.path.exists(out_filename):
+        if not retry_failed:
+            log.warning("[Nebius] Skipping {} {}: {} already exists",
+                        model_short_name, _mod_tag(multimodal), out_filename)
+            return "skipped"
+        with open(out_filename) as f:
+            prior_tsv_lines = [line.rstrip("\n") for line in f]
+        retry_rows = _nebius_failed_row_indices(prior_tsv_lines)
+        if not retry_rows:
+            log.info("[Nebius] Nothing to retry for {}: every row already has values", model_short_name)
+            return "skipped"
+        log.info("[Nebius] Retrying {} failed row(s) for {}: {}",
+                 len(retry_rows), model_short_name, sorted(retry_rows))
+
+    log.info("[Nebius] Model: {} ({}) {}", model_short_name, model, _mod_tag(multimodal))
+    log.info("[Nebius] Output: {}", out_filename)
+
+    price_in = model_cfg.get("price_in", 0)
+    price_out = model_cfg.get("price_out", 0)
+
+    total_elapsed_secs = 0.0
+    total_prompt_tokens = 0
+    total_completion_tokens = 0
+    total_cost_usd = 0.0
+    call_log_rows = []
+
+    csv.field_size_limit(10 * 1024 * 1024)
+    with open(IN_FILENAME, "r") as infile, open(tmp_filename, "w") as outfile:
+        reader = csv.reader(infile, delimiter="\t", quoting=csv.QUOTE_NONE)
+        for row_num, row in enumerate(reader):
+            assert len(row) == 6, f"Expected 6 cols, got {len(row)} in row {row_num}"
+            pdf_filename, _keys, _text_djvu2hocr, _text_tesseract411, _text_tesseractmarch2020, text_combined = row
+
+            if retry_rows is not None and row_num not in retry_rows:
+                outfile.write(prior_tsv_lines[row_num] + "\n")
+                continue
+
+            log.info("[Nebius] Processing row {}: {}", row_num, pdf_filename)
+            call_log_base = {
+                "datetime": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "provider": "Nebius",
+                "model_short_name": model_short_name,
+                "model_full_name": model,
+                "tier": model_cfg.get("tier", ""),
+                "multimodal": multimodal,
+                "row_num": row_num,
+                "pdf_filename": pdf_filename,
+            }
+            try:
+                result = llm_nebius.call_llm(model_short_name, PROMPT_TEMPLATE, text_combined,
+                                             max_ctx_tokens=max_ctx_tokens)
+                fields = _parse_llm_response(result["text"])
+            except Exception as e:
+                error_msg = sanitize_error_message(str(e)).replace("\t", " ").replace("\n", " ")
+                line = f"error={error_msg}"
+                outfile.write(line + "\n")
+                log.error("[Nebius] -> ERROR: {}", error_msg[:120])
+                call_log_rows.append({**call_log_base, "status": "error", "elapsed_secs": 0,
+                                      "prompt_tokens": 0, "completion_tokens": 0, "cost_usd": 0,
+                                      "fields_extracted": 0, "error": error_msg[:500]})
+                continue
+
+            row_cost = (result["prompt_tokens"] * price_in + result["completion_tokens"] * price_out) / 1_000_000
+            total_elapsed_secs += result["elapsed_secs"]
+            total_prompt_tokens += result["prompt_tokens"]
+            total_completion_tokens += result["completion_tokens"]
+            total_cost_usd += row_cost
+
+            line = _row_to_tsv_line(fields)
+            outfile.write(line + "\n")
+
+            if fields:
+                log.info("  [Nebius] -> {}  [{}s, ${:.6f}]", line[:100], result['elapsed_secs'], row_cost)
+            else:
+                log.warning("  [Nebius] -> (no values extracted)  [{}s]", result['elapsed_secs'])
+
+            call_log_rows.append({**call_log_base, "status": "ok" if fields else "empty",
+                                  "elapsed_secs": result["elapsed_secs"],
+                                  "prompt_tokens": result["prompt_tokens"],
+                                  "completion_tokens": result["completion_tokens"],
+                                  "cost_usd": round(row_cost, 6),
+                                  "fields_extracted": len(fields),
+                                  "error": ""})
+        outfile.flush()
+
+    with open(tmp_filename) as f:
+        merged_lines = [line.rstrip("\n") for line in f]
+    rows_with_values, rows_empty, field_counts = _nebius_tsv_counts(merged_lines)
+
+    prior_call_rows: list[dict] = []
+    if retry_rows is not None:
+        prior_call_rows = _matching_evidence_rows(CALL_LOG_FILENAME, "Nebius", model_short_name)
+        prior_stats = next(iter(_matching_evidence_rows(STATS_FILENAME, "Nebius", model_short_name)), {})
+        total_elapsed_secs += float(prior_stats.get("total_elapsed_secs") or 0)
+        total_prompt_tokens += int(float(prior_stats.get("total_prompt_tokens") or 0))
+        total_completion_tokens += int(float(prior_stats.get("total_completion_tokens") or 0))
+        total_cost_usd += float(prior_stats.get("total_cost_usd") or 0)
+
+    _print_summary("Nebius", model_short_name, multimodal, rows_with_values, rows_empty, field_counts,
+                   total_elapsed_secs, total_prompt_tokens, total_completion_tokens, total_cost_usd)
+    stats_row = _stats_row("Nebius", model_short_name, model_cfg, rows_with_values + rows_empty,
+                           rows_with_values, rows_empty, field_counts, total_elapsed_secs, total_prompt_tokens,
+                           total_completion_tokens, total_cost_usd)
+    stats_fields = (["datetime", "provider", "model_short_name", "model_full_name", "tier", "multimodal",
+                     "price_in", "price_out", "ctx", "total", "rows_with_values", "rows_empty",
+                     "total_elapsed_secs", "total_prompt_tokens", "total_completion_tokens", "total_cost_usd",
+                     "avg_secs_per_row", "avg_cost_per_row"] + ALL_FIELDS + ["batch_id"])
+    _atomic_upsert_rows(CALL_LOG_FILENAME, CALL_LOG_FIELDS, "Nebius", model_short_name,
+                        prior_call_rows + call_log_rows)
+    _atomic_upsert_rows(STATS_FILENAME, stats_fields, "Nebius", model_short_name, [stats_row])
+    if rows_with_values == 0:
+        raise RuntimeError(
+            f"[Nebius] '{model_short_name}' produced no usable rows; "
+            "preserved temporary output and stopped before scoring"
+        )
     os.replace(tmp_filename, out_filename)
     return "completed"
 
@@ -1925,6 +2079,7 @@ _PROVIDER_TO_TSV_PREFIX: dict[str, str] = {
     "google": "google",
     "cerebras": "cerebras",
     "v7": "v7",
+    "nebius": "nebius",
 }
 
 
@@ -1946,7 +2101,8 @@ def _check_stats(
             provider = row.get("provider", "").strip()
             model = row.get("model_short_name", "").strip()
             prefix = _PROVIDER_TO_TSV_PREFIX.get(provider.lower(), provider.lower())
-            tsv_path = f"{data_dir}/playgroup_dev_extracted__{prefix}__{model}.tsv"
+            safe_model = model.replace("/", "__")
+            tsv_path = f"{data_dir}/playgroup_dev_extracted__{prefix}__{safe_model}.tsv"
 
             if not os.path.exists(tsv_path):
                 mismatches.append({
@@ -2091,6 +2247,8 @@ def _resolve_model(model_short_name):
         return "google"
     if model_short_name in CEREBRAS_MODELS:
         return "cerebras"
+    if model_short_name in NEBIUS_MODELS:
+        return "nebius"
     _v7_prefixes = {k.split("/")[0] for k in V7_MODELS if "/" in k}
     if model_short_name in V7_MODELS or model_short_name.split("/")[0] in _v7_prefixes:
         return "v7"
@@ -2105,12 +2263,14 @@ def _resolve_model(model_short_name):
     available_v7 = ", ".join(f"{k}{_mod_tag(V7_MODELS[k]['multimodal'])}" for k in V7_MODELS)
     available_goog = ", ".join(f"{k}{_mod_tag(GOOGLE_MODELS[k]['multimodal'])}" for k in GOOGLE_MODELS)
     available_cb = ", ".join(f"{k}{_mod_tag(CEREBRAS_MODELS[k]['multimodal'])}" for k in CEREBRAS_MODELS)
+    available_nb = ", ".join(f"{k}{_mod_tag(NEBIUS_MODELS[k]['multimodal'])}" for k in NEBIUS_MODELS)
     log.error("Unknown model '{}'.", model_short_name)
     log.error("  OpenRouter models: {}", available_or)
     log.error("  Doubleword models: {}", available_dw)
     log.error("  V7 Go models: {}", available_v7)
     log.error("  Google models: {}", available_goog)
     log.error("  Cerebras models: {}", available_cb)
+    log.error("  Nebius models: {}", available_nb)
     sys.exit(1)
 
 
@@ -2121,7 +2281,7 @@ async def main():
     _argv = _sys.argv[1:]
     _explicitly_non_dw = (
         ("--all-openrouter" in _argv or "--all-v7" in _argv or "--all-google" in _argv
-         or "--all-cerebras" in _argv)
+         or "--all-cerebras" in _argv or "--all-nebius" in _argv)
         and "--all-doubleword" not in _argv
         and not any(a.startswith("dw-") for a in _argv)
     )
@@ -2133,7 +2293,7 @@ async def main():
             import config_models_doubleword as _cfg_dw
             importlib.reload(_cfg_dw)
             DOUBLEWORD_MODELS = _cfg_dw.DOUBLEWORD_MODELS
-            ALL_MODELS = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS, **CEREBRAS_MODELS}
+            ALL_MODELS = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS, **CEREBRAS_MODELS, **NEBIUS_MODELS}
 
     # Full pricing sync from docs (disabled by default — docs IDs historically mismatched)
     if not os.getenv("SKIP_DOUBLEWORD_SYNC"):
@@ -2142,7 +2302,7 @@ async def main():
         import config_models_doubleword as _cfg_dw
         importlib.reload(_cfg_dw)
         DOUBLEWORD_MODELS = _cfg_dw.DOUBLEWORD_MODELS
-        ALL_MODELS = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS, **CEREBRAS_MODELS}
+        ALL_MODELS = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS, **CEREBRAS_MODELS, **NEBIUS_MODELS}
 
     parser = argparse.ArgumentParser(
         description="Extract charity data via OpenRouter, Doubleword Batch API, or V7 Go agents. "
@@ -2166,6 +2326,8 @@ async def main():
                        help="Run only Google DeepMind Gemini models (direct API, synchronous per-row)")
     group.add_argument("--all-cerebras", action="store_true",
                        help="Run only Cerebras models (direct API, synchronous per-row)")
+    group.add_argument("--all-nebius", action="store_true",
+                       help="Run only Nebius Token Factory models (direct API, synchronous per-row)")
     parser.add_argument(
         "--v7-agent-template",
         metavar="PATH",
@@ -2228,6 +2390,8 @@ async def main():
         models_to_run = list(GOOGLE_MODELS)
     elif args.all_cerebras:
         models_to_run = list(CEREBRAS_MODELS)
+    elif args.all_nebius:
+        models_to_run = list(NEBIUS_MODELS)
     else:
         models_to_run = list(ALL_MODELS)           # includes potentially_deprecated
 
@@ -2237,6 +2401,7 @@ async def main():
     or_models = []
     google_models = []
     cerebras_models = []
+    nebius_models = []
     for model_short_name in models_to_run:
         backend = _resolve_model(model_short_name)
         if backend == "doubleword":
@@ -2247,13 +2412,15 @@ async def main():
             google_models.append(model_short_name)
         elif backend == "cerebras":
             cerebras_models.append(model_short_name)
+        elif backend == "nebius":
+            nebius_models.append(model_short_name)
         else:
             or_models.append(model_short_name)
 
     # Print run plan
     log.info("=" * 60)
-    log.info("Extraction run: {} OpenRouter + {} Doubleword + {} V7 + {} Google + {} Cerebras models",
-             len(or_models), len(dw_models), len(v7_models), len(google_models), len(cerebras_models))
+    log.info("Extraction run: {} OpenRouter + {} Doubleword + {} V7 + {} Google + {} Cerebras + {} Nebius models",
+             len(or_models), len(dw_models), len(v7_models), len(google_models), len(cerebras_models), len(nebius_models))
     log.info("=" * 60)
 
     if or_models:
@@ -2272,6 +2439,8 @@ async def main():
         _print_provider_plan("google", google_models)
     if cerebras_models:
         _print_provider_plan("cerebras", cerebras_models)
+    if nebius_models:
+        _print_provider_plan("nebius", nebius_models)
 
     all_statuses = {}  # (provider, model) -> status
 
@@ -2301,6 +2470,15 @@ async def main():
         for model_short_name in cerebras_models:
             status = _run_cerebras(model_short_name, retry_failed=args.retry_failed)
             all_statuses[("cerebras", model_short_name)] = status or "failed"
+
+    # Run Nebius models sequentially (sync, one row at a time)
+    if nebius_models:
+        log.info("-" * 60)
+        log.info("Starting Nebius ({} models)", len(nebius_models))
+        log.info("-" * 60)
+        for model_short_name in nebius_models:
+            status = _run_nebius(model_short_name, retry_failed=args.retry_failed)
+            all_statuses[("nebius", model_short_name)] = status or "failed"
 
     # Run Doubleword models — either full run or retry-failed-rows only
     if dw_models:

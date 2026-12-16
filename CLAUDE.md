@@ -120,6 +120,7 @@ python sync_v7_go_agent_template.py
 - `v7-*` keys → V7 Go entity API (`llm_v7.py`)
 - `google-*` keys → Google DeepMind Gemini API (`llm_google.py`)
 - `cerebras-*` keys → Cerebras Inference Cloud, OpenAI-compatible (`llm_cerebras.py`)
+- `nebius-*` keys → Nebius Token Factory, OpenAI-compatible (`llm_nebius.py`)
 - Everything else → OpenRouter (`llm_openrouter.py`)
 
 All backends share a common interface in `extractor.py` but have different execution patterns:
@@ -127,6 +128,7 @@ All backends share a common interface in `extractor.py` but have different execu
 - **Doubleword**: Async batch submission → poll completion → download results
 - **V7 Go**: Async entity creation per row (or Go Agent v2 flow: empty entity + PDF upload) → poll output fields
 - **Google**: Synchronous per-row requests via `google-genai` SDK; requires `GEMINI_API_KEY`
+- **Nebius**: Synchronous per-row requests via OpenAI-compatible API; requires `NEBIUS_TOKEN_FACTORY_KEY`
 
 ### Model Registries
 
@@ -137,6 +139,7 @@ All backends share a common interface in `extractor.py` but have different execu
 | `config_models_v7.py` | V7 Go | ❌ Manual | 32 |
 | `config_models_google.py` | Google DeepMind | ❌ Manual | 14 (12 active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated) |
 | `config_models_cerebras.py` | Cerebras | ⚠️ Manual trigger (`sync_cerebras_models.py --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
+| `config_models_nebius.py` | Nebius Token Factory | ⚠️ Manual trigger (`sync_nebius_models.py --write` appends stubs; never removes) | 24 (all stubs; prices 0 until set manually) |
 
 **Doubleword sync — two independent mechanisms:**
 - **New-model detection** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `config_models_doubleword.py` is auto-appended as a stub (`auto_added: True`, price `0.00`, tier `standard`). Review price/tier/ctx after the run.
@@ -246,6 +249,9 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `llm_cerebras.py` | Cerebras API client (sync per-row, OpenAI-compatible at `https://api.cerebras.ai/v1`); requires `CEREBRAS_API_KEY` |
 | `config_models_cerebras.py` | Cerebras model registry, `cerebras-*` keys. Developer tier exposes 2 models: `gpt-oss-120b` (text, $0.35/$0.75/M, standard) and `qwen-3.8-27b` (vision+text, $0.99/$1.49/M, premium). New stubs added by `sync_cerebras_models.py --write` start at price 0 / tier unknown until confirmed. |
 | `sync_cerebras_models.py` | `--probe` lists live Cerebras model ids; `--write` appends stubs for new ids (never removes entries) |
+| `llm_nebius.py` | Nebius Token Factory client (sync per-row, OpenAI-compatible at `https://api.studio.nebius.ai/v1`); requires `NEBIUS_TOKEN_FACTORY_KEY`. Registry key prefix `nebius-{org}/{model}`; filenames use `__` for `/`. |
+| `config_models_nebius.py` | Nebius model registry, `nebius-{org}/{model}` keys. 24 models, all stubs with price 0/tier unknown until set manually. |
+| `sync_nebius_models.py` | `--probe` lists live Nebius model ids from `/v1/models`; `--write` appends stubs for new ids (never removes entries) |
 | `score.py` | F1/Precision/Recall scorer with field-level similarity. No args → leaderboard; pass filename → verbose diff |
 | `playground.py` | Generates `which-models-extracted-playground.html` from `data/`. Paired table/chart views per tab; F1 + exact-match dual scoring. After regenerate, agents must run `/docextract-workflow` Playground Data Integrity Gate. |
 | `.claude/skills/docextract-workflow/` | Project workflow skill (`/docextract-workflow`): stage detection, cadence, and playground integrity checklist (`playground-integrity.md`). |
@@ -288,6 +294,16 @@ CEREBRAS_API_KEY=your-cerebras-api-key
 ### Optional Cerebras overrides
 ```bash
 CEREBRAS_TPM_BUDGET=60000  # per-minute token budget; default 60000 (below developer-tier cap)
+```
+
+### Required for Nebius Token Factory
+```bash
+NEBIUS_TOKEN_FACTORY_KEY=your-nebius-token-factory-key
+```
+
+### Optional Nebius overrides
+```bash
+NEBIUS_TPM_BUDGET=1000000  # per-minute token budget; default 1 000 000 (conservative safety guard)
 ```
 
 ### Optional V7 Go overrides
