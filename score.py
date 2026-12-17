@@ -3,10 +3,10 @@ import glob
 import sys
 from difflib import SequenceMatcher
 
-from config_models_doubleword import DOUBLEWORD_MODELS
-from config_models_google import GOOGLE_MODELS
-from config_models_openrouter import OPENROUTER_MODELS
-from config_models_v7 import V7_MODELS
+from providers.doubleword.models import DOUBLEWORD_MODELS
+from providers.google.models import GOOGLE_MODELS
+from providers.openrouter.models import OPENROUTER_MODELS
+from providers.v7.models import V7_MODELS
 from utils import get_logger
 
 log = get_logger("score")

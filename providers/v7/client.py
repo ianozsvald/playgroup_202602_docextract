@@ -59,11 +59,11 @@ import httpx
 from dotenv import load_dotenv
 
 import utils
-from config_models_v7 import V7_MODELS
+from providers.v7.models import V7_MODELS
 from utils import get_logger, add_file_logger
 
 logger = get_logger(__name__)
-add_file_logger("llm_v7_calls.log", name_filter=__name__)
+add_file_logger("logs/llm_v7_calls.log", name_filter=__name__)
 
 load_dotenv()
 

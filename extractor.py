@@ -1,7 +1,7 @@
 """Unified extraction orchestrator — OpenRouter (sync), Doubleword Batch API (async), V7 Go (async).
 
 Backend is auto-detected from model registry: Doubleword (dw-*), V7 Go (v7-*), else OpenRouter.
-Doubleword and V7 runs use checkpoint/resume; V7 maps each TSV row to a V7 entity (see llm_v7.py).
+Doubleword and V7 runs use checkpoint/resume; V7 maps each TSV row to a V7 entity (see providers/v7/client.py).
 """
 
 import argparse
@@ -12,16 +12,16 @@ import os
 import sys
 from datetime import datetime
 
-import llm_cerebras
-import llm_google
-import llm_nebius
-import llm_openrouter
-from config_models_cerebras import CEREBRAS_MODELS
-from config_models_nebius import NEBIUS_MODELS
-from config_models_doubleword import DOUBLEWORD_MODELS
-from config_models_google import GOOGLE_MODELS
-from config_models_openrouter import OPENROUTER_MODELS
-from config_models_v7 import V7_MODELS
+import providers.cerebras.client as llm_cerebras
+import providers.google.client as llm_google
+import providers.nebius.client as llm_nebius
+import providers.openrouter.client as llm_openrouter
+from providers.cerebras.models import CEREBRAS_MODELS
+from providers.nebius.models import NEBIUS_MODELS
+from providers.doubleword.models import DOUBLEWORD_MODELS
+from providers.google.models import GOOGLE_MODELS
+from providers.openrouter.models import OPENROUTER_MODELS
+from providers.v7.models import V7_MODELS
 from utils import get_logger, sanitize_error_message
 
 log = get_logger("extractor")
@@ -871,7 +871,7 @@ def _v7_sync_templates_when_all_v7(
     Writes e.g. ``v7_go_agent_v2_template.json`` before submit so Go Agent v2 runs do not require a
     pre-checked-in export. Per-PDF property gaps are handled in ``llm_v7`` (preflight + optional auto-ensure).
     """
-    import sync_v7_go_agent_template as sync_tpl
+    import providers.v7.sync as sync_tpl
 
     seen: set[str] = set()
     for model_short_name in v7_models:
@@ -884,7 +884,7 @@ def _v7_sync_templates_when_all_v7(
             continue
         seen.add(out)
         changed = sync_tpl.sync_v7_go_agent_template_to_path(out, validate_parse=True)
-        import llm_v7
+        import providers.v7.client as llm_v7
 
         llm_v7.invalidate_go_agent_template_cache(out)
         log.info(
@@ -896,7 +896,7 @@ def _v7_sync_templates_when_all_v7(
 
 def _log_v7_skipped_marked_unavailable(model_short_name: str, reason: str, model_cfg: dict) -> None:
     """Log expanded context when a model is skipped because it is listed in .v7_unavailable_models.json."""
-    import llm_v7
+    import providers.v7.client as llm_v7
 
     log.warning("[V7] Skipping {} — marked unavailable: {}", model_short_name, reason)
     try:
@@ -1004,7 +1004,7 @@ def _write_doubleword_results(model_short_name, results, rows, elapsed_secs, bat
                   batch_id=batch_id)
 
     # ── Failed rows manifest ────────────────────────────────────────
-    import llm_doubleword
+    import providers.doubleword.client as llm_doubleword
     failed_row_nums = [
         row_num for row_num, _pdf, _text in rows
         if results.get(row_num) is None or "error" in results.get(row_num, {})
@@ -1031,7 +1031,7 @@ def _write_doubleword_results(model_short_name, results, rows, elapsed_secs, bat
 
 def _write_v7_results(model_short_name, results, rows, elapsed_secs, batch_id=""):
     """Write V7 entity results to TSV, per-row call logs, and model stats (mirrors _write_doubleword_results)."""
-    import llm_v7
+    import providers.v7.client as llm_v7
 
     model_cfg = V7_MODELS[model_short_name]
     model = model_cfg["model"]
@@ -1133,7 +1133,7 @@ def _merge_doubleword_results(model_short_name, new_results, rows):
 
     Returns (rows_fixed, still_failed) counts.
     """
-    import llm_doubleword
+    import providers.doubleword.client as llm_doubleword
 
     model_cfg = DOUBLEWORD_MODELS[model_short_name]
     model = model_cfg["model"]
@@ -1208,7 +1208,7 @@ def _merge_doubleword_results(model_short_name, new_results, rows):
 
 def _merge_v7_results(model_short_name, new_results, rows):
     """Merge V7 retry results into an existing output TSV (same positional contract as Doubleword)."""
-    import llm_v7
+    import providers.v7.client as llm_v7
 
     model_cfg = V7_MODELS[model_short_name]
     model = model_cfg["model"]
@@ -1290,7 +1290,7 @@ async def _retry_failed_rows_doubleword(models_to_retry, completion_window="1h")
     Returns dict of {model_short_name: status} where status is 'fixed', 'partial', 'still_failed', or 'skipped'.
     """
     import time
-    import llm_doubleword
+    import providers.doubleword.client as llm_doubleword
 
     all_rows = _load_input_rows()
     failed_manifest = llm_doubleword.load_failed_rows()
@@ -1390,7 +1390,7 @@ async def _retry_failed_rows_doubleword(models_to_retry, completion_window="1h")
                             for rn, emsg in pre_errors.items():
                                 if rn not in new_results:
                                     new_results[rn] = {"error": emsg}
-                            import sync_doubleword_models as _sync
+                            import providers.doubleword.sync as _sync
                             for emsg in pre_errors.values():
                                 detected_ctx = _sync.extract_ctx_from_error(emsg)
                                 if detected_ctx:
@@ -1482,7 +1482,7 @@ async def _retry_failed_rows_doubleword(models_to_retry, completion_window="1h")
 
 async def _retry_failed_rows_v7(models_to_retry, v7_agent_template: str | None = None):
     """Re-submit failed rows for V7 models and merge into existing TSVs (Doubleword-shaped flow)."""
-    import llm_v7
+    import providers.v7.client as llm_v7
 
     all_rows = _load_input_rows()
     failed_manifest = llm_v7.load_failed_rows()
@@ -1598,7 +1598,7 @@ async def _run_all_doubleword(models_to_run, completion_window="1h"):
     'completed', 'failed', or 'skipped'.
     """
     import time
-    import llm_doubleword
+    import providers.doubleword.client as llm_doubleword
 
     rows = _load_input_rows()
     checkpoint = llm_doubleword.load_checkpoint()
@@ -1777,7 +1777,7 @@ async def _run_all_doubleword(models_to_run, completion_window="1h"):
                                 if rn not in results:
                                     results[rn] = {"error": emsg}
                             # Parse ctx limit from error messages and auto-correct config
-                            import sync_doubleword_models as _sync
+                            import providers.doubleword.sync as _sync
                             for emsg in pre_errors.values():
                                 detected_ctx = _sync.extract_ctx_from_error(emsg)
                                 if detected_ctx:
@@ -1882,7 +1882,7 @@ async def _run_all_doubleword(models_to_run, completion_window="1h"):
 async def _run_all_v7(models_to_run, v7_agent_template: str | None = None):
     """Submit V7 entity jobs for each model, poll until outputs settle (checkpoint/resume like Doubleword)."""
     import time
-    import llm_v7
+    import providers.v7.client as llm_v7
 
     rows = _load_input_rows()
     checkpoint = llm_v7.load_checkpoint()
@@ -2285,12 +2285,12 @@ async def main():
         and "--all-doubleword" not in _argv
         and not any(a.startswith("dw-") for a in _argv)
     )
-    import sync_doubleword_models
+    import providers.doubleword.sync as sync_doubleword_models
     if not _explicitly_non_dw:
         changed = sync_doubleword_models.sync_from_api(write=True)
         if changed:
             import importlib
-            import config_models_doubleword as _cfg_dw
+            import providers.doubleword.models as _cfg_dw
             importlib.reload(_cfg_dw)
             DOUBLEWORD_MODELS = _cfg_dw.DOUBLEWORD_MODELS
             ALL_MODELS = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS, **CEREBRAS_MODELS, **NEBIUS_MODELS}
@@ -2299,7 +2299,7 @@ async def main():
     if not os.getenv("SKIP_DOUBLEWORD_SYNC"):
         sync_doubleword_models.sync()
         import importlib
-        import config_models_doubleword as _cfg_dw
+        import providers.doubleword.models as _cfg_dw
         importlib.reload(_cfg_dw)
         DOUBLEWORD_MODELS = _cfg_dw.DOUBLEWORD_MODELS
         ALL_MODELS = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS, **CEREBRAS_MODELS, **NEBIUS_MODELS}

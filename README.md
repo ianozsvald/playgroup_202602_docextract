@@ -10,8 +10,8 @@ Browse results **without cloning** — mirrors of this repo’s playground on [n
 
 | What | Link |
 |------|------|
-| **Playground archive** (29 snapshots, embedded viewer) | [Open archive](https://neomatrix369.github.io/demos/playgroup-202602-docextract/) |
-| **Hosted latest playground** (164 scored runs) | [Latest snapshot](https://neomatrix369.github.io/demos/playgroup-202602-docextract/latest/) |
+| **Playground archive** (30 snapshots, embedded viewer) | [Open archive](https://neomatrix369.github.io/demos/playgroup-202602-docextract/) |
+| **Hosted latest playground** (166 scored runs) | [Latest snapshot](https://neomatrix369.github.io/demos/playgroup-202602-docextract/latest/) |
 | **Project write-up** (findings & methodology) | [Project page](https://neomatrix369.github.io/pages/playgroup-202602-docextract.html) |
 | **Doubleword extraction guide** (video + walkthrough) | [Guide](https://neomatrix369.github.io/demos/playgroup-202602-docextract/extractor-all-doubleword.html) |
 
@@ -98,7 +98,7 @@ V7 runs are **async** with **checkpoints** and **resume** (`data/.v7_checkpoints
 - **New-model auto-add** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `config_models_doubleword.py` is automatically appended as a minimal stub (`auto_added: True`, `price_in`/`price_out: 0.00`, `tier: standard`). The run proceeds immediately; review pricing and tier in the config afterward.
 - **Full docs pricing sync** (`SKIP_DOUBLEWORD_SYNC=1`, **disabled** by default): rewrites `config_models_doubleword.py` from the docs markdown pricing page. Disabled because Doubleword's docs identifiers don't match their batch API — `config_models_doubleword.py` has **manual corrections** (e.g. docs show `DeepSeek/DeepSeek-V4-Pro`; API expects `deepseek-ai/DeepSeek-V4-Pro`). To re-enable, remove `SKIP_DOUBLEWORD_SYNC` from `.env` (will overwrite manual edits).
 
-Run `python sync_doubleword_models.py --diff` for a dry-run report of new/gone models without writing any files.
+Run `python -m providers.doubleword.sync --diff` for a dry-run report of new/gone models without writing any files.
 
 **OpenRouter** — The 39 models and their per-token pricing live in `config_models_openrouter.py` and are **maintained manually** in this repo; `extractor.py` does not fetch them from a remote pricing API.
 
@@ -110,7 +110,7 @@ Run `python sync_doubleword_models.py --diff` for a dry-run report of new/gone m
 |--------|--------|
 | Env vars, file upload, parent entities | [V7 Go (optional backend)](#v7-go-optional-backend) in the workflow |
 | Model short names and families | [V7 registry (`config_models_v7.py`)](#v7-registry) |
-| Refresh `v7_go_agent_v2_template.json` from your live project | Run `python sync_v7_go_agent_template.py` (same API key + workspace + agent as extraction) |
+| Refresh `providers/v7/agent_v2_template.json` from your live project | Run `python -m providers.v7.sync` (same API key + workspace + agent as extraction) |
 | One-page cheat sheet | [docs/v7-go.md](docs/v7-go.md) |
 
 ---
@@ -176,7 +176,7 @@ See [`QUICKSTART.md`](QUICKSTART.md) for the full pre-event setup checklist (Pyt
 Verify your setup works before running anything else:
 
 ```bash
-python llm_openrouter.py
+python providers/openrouter/client.py
 ```
 
 Expected output — a JSON block with a charity number extracted from canned text:

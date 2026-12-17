@@ -39,8 +39,8 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 
-from llm_v7 import V7_GO_AGENT_TEMPLATE_MODEL_TOOL_PLACEHOLDER
-from v7_go_ensure import fetch_project_and_properties
+from providers.v7.client import V7_GO_AGENT_TEMPLATE_MODEL_TOOL_PLACEHOLDER
+from providers.v7.ensure import fetch_project_and_properties
 
 load_dotenv()
 
@@ -335,4 +335,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent.parent))
     raise SystemExit(main())

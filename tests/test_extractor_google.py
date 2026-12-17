@@ -75,7 +75,7 @@ class TestExtractorGoogleBackendDetectionShould:
         """
         ### Given
         import extractor
-        from config_models_google import GOOGLE_MODELS
+        from providers.google.models import GOOGLE_MODELS
 
         ### When / Then
         for key in GOOGLE_MODELS:

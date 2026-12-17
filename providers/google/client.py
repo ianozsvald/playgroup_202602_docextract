@@ -14,11 +14,11 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 import utils
-from config_models_google import GOOGLE_MODELS
+from providers.google.models import GOOGLE_MODELS
 from utils import add_file_logger, get_logger
 
 logger = get_logger(__name__)
-add_file_logger("llm_google_calls.log", name_filter=__name__)
+add_file_logger("logs/llm_google_calls.log", name_filter=__name__)
 
 load_dotenv()
 

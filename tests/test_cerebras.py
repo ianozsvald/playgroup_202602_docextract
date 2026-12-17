@@ -39,7 +39,7 @@ class TestCerebrasRegistrySyncShould:
         Then only qwen-3-32b is reported as new
         """
         ### Given
-        from sync_cerebras_models import new_model_ids
+        from providers.cerebras.sync import new_model_ids
 
         registry = {"cerebras-llama3.1-8b": {"model": "llama3.1-8b"}}
 
@@ -58,7 +58,7 @@ class TestCerebrasRegistrySyncShould:
         Then the stub is keyed by the model id, has zero prices, and tier unknown
         """
         ### Given
-        from sync_cerebras_models import make_stub
+        from providers.cerebras.sync import make_stub
 
         ### When
         stub = make_stub("llama3.1-8b")
@@ -77,7 +77,7 @@ class TestCerebrasRegistrySyncShould:
         Then the file imports and holds both cerebras-* keys
         """
         ### Given
-        from sync_cerebras_models import append_stubs
+        from providers.cerebras.sync import append_stubs
 
         path = tmp_path / "config_models_cerebras.py"
         path.write_text('CEREBRAS_MODELS: dict[str, dict] = {}\n')
@@ -99,7 +99,7 @@ class TestCerebrasRegistrySyncShould:
         Then the hand-priced entry keeps its price and the new stub is added
         """
         ### Given
-        from sync_cerebras_models import append_stubs
+        from providers.cerebras.sync import append_stubs
 
         path = tmp_path / "config_models_cerebras.py"
         path.write_text(
@@ -129,7 +129,7 @@ class TestCerebrasRegistrySyncShould:
         Then it returns exit code 1 and never calls the API
         """
         ### Given
-        import sync_cerebras_models
+        import providers.cerebras.sync as sync_cerebras_models
 
         monkeypatch.delenv("CEREBRAS_API_KEY", raising=False)
 
@@ -154,7 +154,7 @@ class TestCerebrasClientShould:
         Then llama3.1-8b is returned
         """
         ### Given
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
 
         ### When
         api_model = llm_cerebras._resolve_api_model("cerebras-llama3.1-8b")
@@ -171,7 +171,7 @@ class TestCerebrasClientShould:
         Then the fenced content is extracted and token counts are read from usage
         """
         ### Given
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
 
         monkeypatch.setenv("CEREBRAS_API_KEY", "test-key")
         client = MagicMock()
@@ -198,7 +198,7 @@ class TestCerebrasClientShould:
         Then a ValueError names CEREBRAS_API_KEY
         """
         ### Given
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
 
         monkeypatch.delenv("CEREBRAS_API_KEY", raising=False)
 
@@ -237,7 +237,7 @@ class TestCerebrasExtractorIntegrationShould:
         Then it returns "cerebras"
         """
         ### Given
-        import config_models_cerebras
+        import providers.cerebras.models as config_models_cerebras
 
         key = "cerebras-test-model"
         monkeypatch.setitem(config_models_cerebras.CEREBRAS_MODELS, key, {"model": "test-model", "multimodal": False})
@@ -254,11 +254,11 @@ class TestCerebrasTPMPacingShould:
     """Verifies the rolling-window token-per-minute budget keeps calls within quota."""
 
     def setup_method(self) -> None:
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
         llm_cerebras._PACE["window"].clear()
 
     def teardown_method(self) -> None:
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
         llm_cerebras._PACE["window"].clear()
 
     def test_given_window_has_room_when_call_fits_budget_then_no_sleep(self, monkeypatch) -> None:
@@ -270,7 +270,7 @@ class TestCerebrasTPMPacingShould:
         Then time.sleep is never called
         """
         ### Given
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
 
         sleeps: list[float] = []
         monkeypatch.setattr(llm_cerebras.time, "sleep", lambda s: sleeps.append(s))
@@ -292,7 +292,7 @@ class TestCerebrasTPMPacingShould:
         Then time.sleep is called at least once
         """
         ### Given
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
 
         # Use a small budget so the test is deterministic
         monkeypatch.setitem(llm_cerebras._PACE, "budget", 100)
@@ -326,7 +326,7 @@ class TestCerebrasTPMPacingShould:
         Then the window contains exactly one entry with 500 tokens
         """
         ### Given
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
 
         ### When
         llm_cerebras._record_tokens(500)
@@ -351,7 +351,7 @@ class TestCerebrasRetryAfterShould:
         Then 45 is returned
         """
         ### Given
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
 
         exc = SimpleNamespace(response=SimpleNamespace(headers={"retry-after": "45"}))
 
@@ -370,7 +370,7 @@ class TestCerebrasRetryAfterShould:
         Then None is returned
         """
         ### Given
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
 
         exc = Exception("503 service unavailable")
 
@@ -463,7 +463,7 @@ class TestCerebrasRateLimitRetryShould:
         Then the pacer is consulted for both attempts
         """
         ### Given
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
 
         monkeypatch.setenv("CEREBRAS_API_KEY", "test-key")
         client = MagicMock()
@@ -491,7 +491,7 @@ class TestCerebrasRateLimitRetryShould:
         And a 429 that succeeds on retry returns the extracted value (backoff path works)
         """
         ### Given
-        import llm_cerebras
+        import providers.cerebras.client as llm_cerebras
 
         monkeypatch.setenv("CEREBRAS_API_KEY", "test-key")
         client = MagicMock()

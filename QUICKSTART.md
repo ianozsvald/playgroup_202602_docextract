@@ -41,14 +41,14 @@ DOUBLEWORD_API_KEY=your-doubleword-api-key-here   # optional, for Doubleword bat
 # Disable auto-sync to preserve manual model identifier corrections (recommended)
 SKIP_DOUBLEWORD_SYNC=1
 
-# Optional — Google DeepMind (only if you run models from config_models_google.py, e.g. google-gemini-4-argon)
+# Optional — Google DeepMind (only if you run models from providers/google/models.py, e.g. google-gemini-4-argon)
 # Get key at: https://aistudio.google.com/app/apikey
 GEMINI_API_KEY=your-google-ai-studio-key
 
-# Optional — Cerebras (only if you run models from config_models_cerebras.py, e.g. cerebras-llama3.1-8b)
+# Optional — Cerebras (only if you run models from providers/cerebras/models.py, e.g. cerebras-llama3.1-8b)
 CEREBRAS_API_KEY=your-cerebras-api-key
 
-# Optional — V7 Go (only if you run models from config_models_v7.py, e.g. v7-go-agent-v2/claude-sonnet)
+# Optional — V7 Go (only if you run models from providers/v7/models.py, e.g. v7-go-agent-v2/claude-sonnet)
 V7_GO_API_KEY=your-v7-go-api-key
 V7_GO_WORKSPACE_ID=your-workspace-uuid
 V7_GO_AGENT_ID=your-agent-uuid
@@ -71,7 +71,7 @@ The OpenRouter key is required for OpenRouter models. The Doubleword key is only
 Run this to confirm everything is working:
 
 ```bash
-$ python llm_openrouter.py
+$ python providers/openrouter/client.py
 ```
 
 Expected output — JSON extracted from a canned text snippet:
@@ -90,12 +90,12 @@ If you see the JSON block, you're ready.
 
 ## 4. Optional — V7 Go (no OpenRouter substitute)
 
-There is no tiny `llm_v7.py` “one-shot” smoke script in this repo; V7 is exercised through **`extractor.py`** against your real workspace and agent.
+There is no tiny `providers/v7/client.py` “one-shot” smoke script in this repo; V7 is exercised through **`extractor.py`** against your real workspace and agent.
 
 **Checklist**
 
 1. Fill in `V7_GO_API_KEY` (or `V7_API_KEY`), `V7_GO_WORKSPACE_ID`, and `V7_GO_AGENT_ID` in `.env`.
-2. Ensure your Go project matches the expected **Go Agent v2** shape (or adjust `v7_go_agent_v2_template.json` — refresh from the API with `python sync_v7_go_agent_template.py` after property changes in the V7 UI).
+2. Ensure your Go project matches the expected **Go Agent v2** shape (or adjust `providers/v7/agent_v2_template.json` — refresh from the API with `python -m providers.v7.sync` after property changes in the V7 UI).
 3. Run a single registry key (slashes are fine in most shells):
 
    ```bash
@@ -118,7 +118,7 @@ Head to [README.md](README.md) for the full end-to-end workflow. The key command
 - **Pass no args** → run all models from every registry (OpenRouter, Doubleword, and V7 if any are defined); already-completed runs are skipped (idempotent)
 - **Use `--all-openrouter`** → run only OpenRouter models
 - **Use `--all-doubleword`** → run only Doubleword batch models (35 keys; auto-sync disabled — see [README — Auto-Sync Pricing](README.md#auto-sync-pricing))
-- **Use `--all-v7`** → run only V7 Go models from `config_models_v7.py` (32 keys; check with `python -c "from config_models_v7 import V7_MODELS; print(len(V7_MODELS))"`)
+- **Use `--all-v7`** → run only V7 Go models from `providers/v7/models.py` (32 keys; check with `python -c "from providers.v7.models import V7_MODELS; print(len(V7_MODELS))"`)
 - **Use `--v7-agent-template PATH`** together with any run that includes V7 models (e.g. `--all-v7`) to override `agent_template_json` with a Go export JSON for that run; see [README.md](README.md) examples
 - **V7 summary doc** → [docs/v7-go.md](docs/v7-go.md)
 

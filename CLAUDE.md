@@ -28,7 +28,7 @@ uv pip install -r requirements.txt
 
 ### Smoke test
 ```bash
-python llm_openrouter.py  # Should output JSON with charity_number
+python providers/openrouter/client.py  # Should output JSON with charity_number
 ```
 
 ### Running extractions
@@ -97,18 +97,19 @@ python utility/render_log_scroll.py media/log-scrolls/inputs/run.output --durati
 ```bash
 # Dry-run: show models added/removed from DW Batch API vs local config (read-only, no file changes)
 # Note: extractor.py auto-adds new models as stubs at startup — --diff is for manual inspection only
-python sync_doubleword_models.py --diff
+python -m providers.doubleword.sync --diff
+# or: python providers/doubleword/sync.py --diff
 
 # Show all models returned by the DW Batch API (raw list, no comparison)
-python sync_doubleword_models.py --probe-api
+python -m providers.doubleword.sync --probe-api
 
 # Manual Doubleword sync (auto-sync DISABLED via SKIP_DOUBLEWORD_SYNC=1)
-# config_models_doubleword.py contains manual corrections for API model identifiers
+# providers/doubleword/models.py contains manual corrections for API model identifiers
 # Doubleword's docs are out of sync with their API — model names corrected manually
-python sync_doubleword_models.py  # Only run if you want to reset to docs version
+python -m providers.doubleword.sync  # Only run if you want to reset to docs version
 
 # Refresh V7 Go Agent v2 template from API
-python sync_v7_go_agent_template.py
+python -m providers.v7.sync
 ```
 
 ## Architecture
@@ -116,12 +117,12 @@ python sync_v7_go_agent_template.py
 ### Backend Auto-Detection
 
 `extractor.py` merges four model registries and auto-detects the backend:
-- `dw-*` keys → Doubleword Batch API (`llm_doubleword.py`)
-- `v7-*` keys → V7 Go entity API (`llm_v7.py`)
-- `google-*` keys → Google DeepMind Gemini API (`llm_google.py`)
-- `cerebras-*` keys → Cerebras Inference Cloud, OpenAI-compatible (`llm_cerebras.py`)
-- `nebius-*` keys → Nebius Token Factory, OpenAI-compatible (`llm_nebius.py`)
-- Everything else → OpenRouter (`llm_openrouter.py`)
+- `dw-*` keys → Doubleword Batch API (`providers/doubleword/client.py`)
+- `v7-*` keys → V7 Go entity API (`providers/v7/client.py`)
+- `google-*` keys → Google DeepMind Gemini API (`providers/google/client.py`)
+- `cerebras-*` keys → Cerebras Inference Cloud, OpenAI-compatible (`providers/cerebras/client.py`)
+- `nebius-*` keys → Nebius Token Factory, OpenAI-compatible (`providers/nebius/client.py`)
+- Everything else → OpenRouter (`providers/openrouter/client.py`)
 
 All backends share a common interface in `extractor.py` but have different execution patterns:
 - **OpenRouter**: Synchronous per-row requests
@@ -134,16 +135,16 @@ All backends share a common interface in `extractor.py` but have different execu
 
 | File | Backend | Auto-sync? | Model Count |
 |------|---------|------------|-------------|
-| `config_models_openrouter.py` | OpenRouter | ❌ Manual | 39 |
-| `config_models_doubleword.py` | Doubleword | ⚠️ **Partial** (new-model stubs auto-added; pricing manual) | 44 |
-| `config_models_v7.py` | V7 Go | ❌ Manual | 32 |
-| `config_models_google.py` | Google DeepMind | ❌ Manual | 14 (12 active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated) |
-| `config_models_cerebras.py` | Cerebras | ⚠️ Manual trigger (`sync_cerebras_models.py --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
-| `config_models_nebius.py` | Nebius Token Factory | ⚠️ Manual trigger (`sync_nebius_models.py --write` appends stubs; never removes) | 24 (all stubs; prices 0 until set manually) |
+| `providers/openrouter/models.py` | OpenRouter | ❌ Manual | 39 |
+| `providers/doubleword/models.py` | Doubleword | ⚠️ **Partial** (new-model stubs auto-added; pricing manual) | 44 |
+| `providers/v7/models.py` | V7 Go | ❌ Manual | 32 |
+| `providers/google/models.py` | Google DeepMind | ❌ Manual | 14 (12 active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated) |
+| `providers/cerebras/models.py` | Cerebras | ⚠️ Manual trigger (`python -m providers.cerebras.sync --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
+| `providers/nebius/models.py` | Nebius Token Factory | ⚠️ Manual trigger (`python -m providers.nebius.sync --write` appends stubs; never removes) | 24 (all stubs; prices 0 until set manually) |
 
 **Doubleword sync — two independent mechanisms:**
-- **New-model detection** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `config_models_doubleword.py` is auto-appended as a stub (`auto_added: True`, price `0.00`, tier `standard`). Review price/tier/ctx after the run.
-- **Full docs pricing sync** (`SKIP_DOUBLEWORD_SYNC=1`, **disabled** by default): rewrites `config_models_doubleword.py` from the docs markdown endpoint — disabled because docs identifiers don't match the batch API. `config_models_doubleword.py` contains **manual corrections** (e.g. docs show `DeepSeek/DeepSeek-V4-Pro`; API expects `deepseek-ai/DeepSeek-V4-Pro`). To re-enable, remove `SKIP_DOUBLEWORD_SYNC` from `.env` (will overwrite manual edits).
+- **New-model detection** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `providers/doubleword/models.py` is auto-appended as a stub (`auto_added: True`, price `0.00`, tier `standard`). Review price/tier/ctx after the run.
+- **Full docs pricing sync** (`SKIP_DOUBLEWORD_SYNC=1`, **disabled** by default): rewrites `providers/doubleword/models.py` from the docs markdown endpoint — disabled because docs identifiers don't match the batch API. `providers/doubleword/models.py` contains **manual corrections** (e.g. docs show `DeepSeek/DeepSeek-V4-Pro`; API expects `deepseek-ai/DeepSeek-V4-Pro`). To re-enable, remove `SKIP_DOUBLEWORD_SYNC` from `.env` (will overwrite manual edits).
 
 **V7 Go pricing** (`price_in`/`price_out`) is manual — costs often show as `$0` in stats until set.
 
@@ -213,7 +214,7 @@ V7 runs have two modes based on registry config:
 | **Go Agent v2** | Entry has `agent_template_json` and `multimodal: True` | Empty entity → upload PDF to File property → poll tool-backed fields → merge into one JSON |
 | **Single-output (legacy)** | No v2 template | Create entity with prompt+OCR text (or simple file upload) → poll one output property |
 
-Most `config_models_v7.py` entries are Go Agent v2 variants sharing `v7_go_agent_v2_template.json`, differing only by `v7_property_model` (which model id drives the template tools).
+Most `providers/v7/models.py` entries are Go Agent v2 variants sharing `providers/v7/agent_v2_template.json`, differing only by `v7_property_model` (which model id drives the template tools).
 
 **File property precedence** (Go Agent v2):
 1. Per-model `file_field_slug` in config
@@ -241,25 +242,25 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | File | Purpose |
 |------|---------|
 | `extractor.py` | Unified orchestrator: auto-detects backend, handles checkpoints. Auto-adds new DW models as stubs at startup; full docs pricing sync still disabled by default. |
-| `llm_openrouter.py` | OpenRouter HTTP client (sync per-row) |
-| `llm_doubleword.py` | Doubleword Batch API client (async batch: submit → poll → download) |
-| `llm_v7.py` | V7 Go entity API client (async: create entity per row or Go Agent v2 flow with PDF upload) |
-| `llm_google.py` | Google DeepMind Gemini API client (sync per-row via `google-genai` SDK; requires `GEMINI_API_KEY`) |
-| `config_models_google.py` | Google DeepMind model registry — 14 entries prefixed `google-*` (12 active: 3 baselines + 9 thinking-level sweep variants `*-think-low/medium/high`; 2 deprecated: 2.5-pro → 3.1-pro, 2.5-flash → 3.8-flash). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `llm_google.py`; `None` = no thinking config passed. |
-| `llm_cerebras.py` | Cerebras API client (sync per-row, OpenAI-compatible at `https://api.cerebras.ai/v1`); requires `CEREBRAS_API_KEY` |
-| `config_models_cerebras.py` | Cerebras model registry, `cerebras-*` keys. Developer tier exposes 2 models: `gpt-oss-120b` (text, $0.35/$0.75/M, standard) and `qwen-3.8-27b` (vision+text, $0.99/$1.49/M, premium). New stubs added by `sync_cerebras_models.py --write` start at price 0 / tier unknown until confirmed. |
-| `sync_cerebras_models.py` | `--probe` lists live Cerebras model ids; `--write` appends stubs for new ids (never removes entries) |
-| `llm_nebius.py` | Nebius Token Factory client (sync per-row, OpenAI-compatible at `https://api.studio.nebius.ai/v1`); requires `NEBIUS_TOKEN_FACTORY_KEY`. Registry key prefix `nebius-{org}/{model}`; filenames use `__` for `/`. |
-| `config_models_nebius.py` | Nebius model registry, `nebius-{org}/{model}` keys. 24 models, all stubs with price 0/tier unknown until set manually. |
-| `sync_nebius_models.py` | `--probe` lists live Nebius model ids from `/v1/models`; `--write` appends stubs for new ids (never removes entries) |
+| `providers/openrouter/client.py` | OpenRouter HTTP client (sync per-row) |
+| `providers/doubleword/client.py` | Doubleword Batch API client (async batch: submit → poll → download) |
+| `providers/v7/client.py` | V7 Go entity API client (async: create entity per row or Go Agent v2 flow with PDF upload) |
+| `providers/google/client.py` | Google DeepMind Gemini API client (sync per-row via `google-genai` SDK; requires `GEMINI_API_KEY`) |
+| `providers/google/models.py` | Google DeepMind model registry — 14 entries prefixed `google-*` (12 active: 3 baselines + 9 thinking-level sweep variants `*-think-low/medium/high`; 2 deprecated: 2.5-pro → 3.1-pro, 2.5-flash → 3.8-flash). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`; `None` = no thinking config passed. |
+| `providers/cerebras/client.py` | Cerebras API client (sync per-row, OpenAI-compatible at `https://api.cerebras.ai/v1`); requires `CEREBRAS_API_KEY` |
+| `providers/cerebras/models.py` | Cerebras model registry, `cerebras-*` keys. Developer tier exposes 2 models: `gpt-oss-120b` (text, $0.35/$0.75/M, standard) and `qwen-3.8-27b` (vision+text, $0.99/$1.49/M, premium). New stubs added by `python -m providers.cerebras.sync --write` start at price 0 / tier unknown until confirmed. |
+| `providers/cerebras/sync.py` | `--probe` lists live Cerebras model ids; `--write` appends stubs for new ids (never removes entries) |
+| `providers/nebius/client.py` | Nebius Token Factory client (sync per-row, OpenAI-compatible at `https://api.studio.nebius.ai/v1`); requires `NEBIUS_TOKEN_FACTORY_KEY`. Registry key prefix `nebius-{org}/{model}`; filenames use `__` for `/`. |
+| `providers/nebius/models.py` | Nebius model registry, `nebius-{org}/{model}` keys. 24 models, all stubs with price 0/tier unknown until set manually. |
+| `providers/nebius/sync.py` | `--probe` lists live Nebius model ids from `/v1/models`; `--write` appends stubs for new ids (never removes entries) |
 | `score.py` | F1/Precision/Recall scorer with field-level similarity. No args → leaderboard; pass filename → verbose diff |
 | `playground.py` | Generates `which-models-extracted-playground.html` from `data/`. Paired table/chart views per tab; F1 + exact-match dual scoring. After regenerate, agents must run `/docextract-workflow` Playground Data Integrity Gate. |
 | `.claude/skills/docextract-workflow/` | Project workflow skill (`/docextract-workflow`): stage detection, cadence, and playground integrity checklist (`playground-integrity.md`). |
-| `config_models_*.py` | Model registries (OpenRouter manual, Doubleword manually corrected, V7 manual) |
-| `sync_doubleword_models.py` | Sync Doubleword pricing from docs endpoint (disabled by default via `SKIP_DOUBLEWORD_SYNC=1`; the old `model-pricing.md` URL 404s — live catalog is `/inference-api/models`). At extractor startup, `sync_from_api(write=True)` auto-appends stubs for new API models. Run with `--diff` for a dry-run report; `--probe-api` to dump the raw API model list. |
-| `sync_v7_go_agent_template.py` | Refresh `v7_go_agent_v2_template.json` from V7 API after UI property changes |
-| `utils.py` | Shared helpers: `get_logger`, `extract_from_triple_backticks` (strips `<think>` blocks from reasoning models), `sanitize_error_message`; sync-client primitives `truncate_to_ctx`, `call_with_backoff`, `read_usage` (shared by `llm_openrouter.py` and `llm_google.py`) |
-| `v7_go_ensure.py` | V7 Go configuration validation utilities |
+| `providers/*/models.py` | Model registries (OpenRouter manual, Doubleword manually corrected, V7 manual) |
+| `providers/doubleword/sync.py` | Sync Doubleword pricing from docs endpoint (disabled by default via `SKIP_DOUBLEWORD_SYNC=1`; the old `model-pricing.md` URL 404s — live catalog is `/inference-api/models`). At extractor startup, `sync_from_api(write=True)` auto-appends stubs for new API models. Run with `--diff` for a dry-run report; `--probe-api` to dump the raw API model list. |
+| `providers/v7/sync.py` | Refresh `providers/v7/agent_v2_template.json` from V7 API after UI property changes |
+| `utils.py` | Shared helpers: `get_logger`, `extract_from_triple_backticks` (strips `<think>` blocks from reasoning models), `sanitize_error_message`; sync-client primitives `truncate_to_ctx`, `call_with_backoff`, `read_usage` (shared by `providers/openrouter/client.py` and `providers/google/client.py`) |
+| `providers/v7/ensure.py` | V7 Go configuration validation utilities |
 | `utility/render_log_scroll.py` | Render fixed-viewport `tail -f` style log scroll MP4s; drop logs in `media/log-scrolls/inputs/` → outputs in `media/log-scrolls/outputs/` |
 
 ## Environment Variables
@@ -333,10 +334,10 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **All providers scored together**: `score.py` and `playground.py` automatically include any `data/playgroup_dev_extracted__*.tsv` files regardless of backend
 - **Playground integrity**: After `python playground.py`, numbers in every tab must match `score.py` / `extraction_stats.csv` / TSVs, and tables must stay in sync with charts — enforce via `/docextract-workflow` (do not hand-edit the HTML)
 - **Short labels in UI**: When all `__`-suffixed models share the same agent prefix, leaderboards and playground show shortened names (e.g., `gpt4-1`), but filenames and CSV stay full-length
-- **OpenRouter tiers** (in `config_models_openrouter.py`): `free`, `ultra_cheap` (<$0.30/M), `great_value` ($0.30–$1.00/M), `premium` (>$1.00/M)
-- **Doubleword tiers** (in `config_models_doubleword.py`): `budget`, `standard`, `premium`; prices are **Async (`1h` tariff)** $/M, checked against the live API `GET https://api.doubleword.ai/v1/models?include=pricing` (needs `DOUBLEWORD_API_KEY`; the docs catalog at `docs.doubleword.ai/inference-api/models` is a cross-check only). Batch 24h is cheaper; default extractor window remains `1h`. Costs for stored runs are recomputed from tokens with the tariff in effect on the run date; runs before a price change keep the price recorded at the time.
+- **OpenRouter tiers** (in `providers/openrouter/models.py`): `free`, `ultra_cheap` (<$0.30/M), `great_value` ($0.30–$1.00/M), `premium` (>$1.00/M)
+- **Doubleword tiers** (in `providers/doubleword/models.py`): `budget`, `standard`, `premium`; prices are **Async (`1h` tariff)** $/M, checked against the live API `GET https://api.doubleword.ai/v1/models?include=pricing` (needs `DOUBLEWORD_API_KEY`; the docs catalog at `docs.doubleword.ai/inference-api/models` is a cross-check only). Batch 24h is cheaper; default extractor window remains `1h`. Costs for stored runs are recomputed from tokens with the tariff in effect on the run date; runs before a price change keep the price recorded at the time.
 - **Doubleword config metadata**: Each entry has `intelligence` score, `quantization`, `apis` (batch/async/realtime), `params_total`/`params_active`, `thinking_default`, `dottxt` flag (structured gen), `ocr` flag with `ocr_prompt`/`ocr_max_image_dim`, optional `two_step_ocr` + `ocr_extract_model`, `description`, and `usage_notes`
 - **Reasoning model handling**: `<think>` blocks from reasoning models (GLM-5.1, Qwen3.5 family) are stripped by `utils.extract_from_triple_backticks` before JSON extraction
 - **OCR models**: Receive PDF pages as base64-encoded JPEG images via PyMuPDF (not OCR text); configured with `ocr: True` and model-specific prompts in the registry
-- **Two-step OCR→extract** (`two_step_ocr: True`): Pure-OCR models (e.g. `dw-deepseek-ocr-2`) that ignore JSON instructions run step 1 as OCR-only, then step 2 as a text extraction batch via `ocr_extract_model` (see `llm_doubleword.submit_text_extraction_batch`). Re-run the model after enabling to refresh scored TSV/F1.
+- **Two-step OCR→extract** (`two_step_ocr: True`): Pure-OCR models (e.g. `dw-deepseek-ocr-2`) that ignore JSON instructions run step 1 as OCR-only, then step 2 as a text extraction batch via `ocr_extract_model` (see `providers.doubleword.client.submit_text_extraction_batch`). Re-run the model after enabling to refresh scored TSV/F1.
 - **Hardest fields** (even top models struggle): `income_annually_in_british_pounds`, `spending_annually_in_british_pounds`
