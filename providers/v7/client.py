@@ -145,7 +145,7 @@ def _run_go_v2_property_preflight_sync(
     agent_id: str,
     tool_model_id: str | None = None,
 ) -> None:
-    import v7_go_ensure
+    from providers.v7 import ensure as v7_go_ensure
 
     base = os.getenv("V7_GO_BASE_URL", "https://go.v7labs.com").rstrip("/")
     key = _env_api_key()
@@ -183,7 +183,7 @@ def _run_go_v2_property_preflight_sync(
                 raise RuntimeError(
                     f"v7_go_ensure.ensure_properties failed with exit code {rc} — fix the agent or template"
                 )
-            import sync_v7_go_agent_template as sync_tpl
+            from providers.v7 import sync as sync_tpl
 
             sync_tpl.sync_v7_go_agent_template_to_path(
                 template_abs, validate_parse=True

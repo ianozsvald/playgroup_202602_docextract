@@ -3,15 +3,24 @@ import glob
 import sys
 from difflib import SequenceMatcher
 
+from providers.cerebras.models import CEREBRAS_MODELS
 from providers.doubleword.models import DOUBLEWORD_MODELS
 from providers.google.models import GOOGLE_MODELS
+from providers.nebius.models import NEBIUS_MODELS
 from providers.openrouter.models import OPENROUTER_MODELS
 from providers.v7.models import V7_MODELS
 from utils import get_logger
 
 log = get_logger("score")
 
-ALL_MODELS = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS}
+ALL_MODELS = {
+    **OPENROUTER_MODELS,
+    **DOUBLEWORD_MODELS,
+    **V7_MODELS,
+    **GOOGLE_MODELS,
+    **CEREBRAS_MODELS,
+    **NEBIUS_MODELS,
+}
 
 # Fields where exact match is required (no fuzzy scoring)
 EXACT_FIELDS = {"charity_number", "report_date"}

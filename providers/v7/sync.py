@@ -280,7 +280,7 @@ def sync_v7_go_agent_template_to_path(
         previous_file=out_path,
     )
     if validate_parse:
-        from llm_v7 import parse_go_agent_export_for_v2
+        from providers.v7.client import parse_go_agent_export_for_v2
 
         parse_go_agent_export_for_v2(doc)
     return write_idempotent(out_path, doc, force=force)
