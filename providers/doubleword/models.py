@@ -57,8 +57,6 @@ DOUBLEWORD_MODELS = {
         "ctx":        1_048_576,
         "notes":      "FP8, APIs: Batch/Async/Realtime (assumed — verify pricing)",
         "extra_params": {'temperature': 1.0, 'top_p': 0.95},
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-nemotron-3-super-120b-a12b": {
         "model":      "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4",
@@ -81,8 +79,6 @@ DOUBLEWORD_MODELS = {
         "ctx":        262_144,
         "notes":      "NVFP4, APIs: Batch/Async (assumed — verify pricing)",
         "extra_params": {'temperature': 1.0, 'top_p': 0.95},
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-gpt-oss-20b": {
         "model":      "openai/gpt-oss-20b",
@@ -137,8 +133,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   2.15, "price_out": 11.25,
         "ctx":        262_000,
         "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-deepseek-v4-flash-0731": {
         "model":      "deepseek-ai/DeepSeek-V4-Flash-0731",
@@ -148,8 +142,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.07, "price_out": 0.14,
         "ctx":        1_048_000,
         "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-hy3-fp8": {
         "model":      "tencent/Hy3-FP8",
@@ -170,8 +162,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.35, "price_out": 2.25,
         "ctx":        262_000,
         "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-muse-glimmer-30b": {
         "model":      "meta-models/Muse-Glimmer-30B",
@@ -181,8 +171,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.07, "price_out": 0.24,
         "ctx":        262_000,
         "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-mimo-v2.5-pro": {
         "model":      "XiaomiMiMo/MiMo-V2.5-Pro",
@@ -203,8 +191,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.99, "price_out": 2.97,
         "ctx":        1_048_000,
         "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-glm-5.3": {
         "model":      "zai-org/GLM-5.3",
@@ -214,8 +200,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   1.05, "price_out": 3.30,
         "ctx":        1_048_000,
         "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-glm-5.3-flash": {
         "model":      "zai-org/GLM-5.3-Flash",
@@ -225,8 +209,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.11, "price_out": 0.38,
         "ctx":        262_000,
         "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-deepseek-v4.1-flash-1017": {
         "model":      "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -236,8 +218,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.12, "price_out": 0.48,
         "ctx":        1_048_576,
         "notes":      "Oct 2026 update of DeepSeek-V4.1-Flash; verify pricing/modalities",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-muse-spark-open": {
         "model":      "meta/muse-spark-open",
@@ -247,8 +227,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   1.25, "price_out": 4.25,
         "ctx":        262_000,
         "notes":      "Meta Muse Spark Open; verify pricing/tier/ctx",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-kimi-k3.1-pro": {
         "model":      "moonshotai/Kimi-K3.1-Pro",
@@ -258,8 +236,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   1.40, "price_out": 7.00,
         "ctx":        262_000,
         "notes":      "Kimi K3.1 Pro by Moonshot AI. Text-only. Pricing and ctx from DW catalog 2026-11-10.",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-ergo": {
         "model":      "Amazon-FMR/Ergo",
@@ -268,9 +244,7 @@ DOUBLEWORD_MODELS = {
         "tier":       "standard",
         "price_in":   0.75, "price_out": 2.25,
         "ctx":        1_048_000,
-        "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
+        "notes":      "Amazon Ergo by Amazon FMR. Confirmed active in DW API 2026-12-17 (was transiently missing 2026-12-16).",
     },
     "dw-minimax-m3.1-flash": {
         "model":      "MiniMaxAI/MiniMax-M3.1-Flash",
@@ -280,8 +254,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.12, "price_out": 0.48,
         "ctx":        262_000,
         "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     # ═══════════════════════════════════════════════════════════
     #  DEPRECATED MODELS
@@ -309,8 +281,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.00, "price_out": 0.00,
         "ctx":        32_000,
         "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-deepseek-v4.1-flash-1214": {
         "model":      "deepseek-ai/DeepSeek-V4.1-Flash-1214",
@@ -320,8 +290,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.00, "price_out": 0.00,
         "ctx":        262_000,
         "notes":      "",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-qwen3-6-35b-a3b": {
         "model":      "Qwen/Qwen3.6-35B-A3B-FP8",
@@ -331,8 +299,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.11, "price_out": 0.75,
         "ctx":        262_144,
         "notes":      "FP8, Intelligence: 43, APIs: Batch/Async",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-kimi-k2-6": {
         "model":      "moonshotai/Kimi-K2.6",
@@ -353,8 +319,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.09, "price_out": 0.26,
         "ctx":        256_000,
         "notes":      "Intelligence: 39, APIs: Batch/Async/Realtime",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-inkling": {
         "model":      "thinkingmachines/Inkling-NVFP4",
@@ -419,8 +383,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.14, "price_out": 0.60,
         "ctx":        262_144,
         "notes":      "FP8, Intelligence: 37.1, APIs: Batch/Async/Realtime, dottxt structured generation",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-qwen3-5-397b-a17b-dottxt": {
         "model":      "Qwen/Qwen3.5-397B-A17B-FP8-dottxt",
@@ -466,8 +428,6 @@ DOUBLEWORD_MODELS = {
         "ctx":        262_144,
         "notes":      "FP8, Intelligence: 20.8, APIs: Batch/Async/Realtime",
         "extra_params": {'temperature': 0.7, 'top_p': 0.8, 'presence_penalty': 1.5},
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-deepseek-ocr-2": {
         "model":      "deepseek-ai/DeepSeek-OCR-2",
@@ -488,8 +448,6 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.08, "price_out": 0.08,
         "ctx":        16_384,
         "notes":      "APIs: Batch/Async, Bbox layout OCR",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
     "dw-olmocr-2-7b-1025": {
         "model":      "allenai/olmOCR-2-7B-1025-FP8",
@@ -510,7 +468,5 @@ DOUBLEWORD_MODELS = {
         "price_in":   0.12, "price_out": 0.48,
         "ctx":        1_048_576,
         "notes":      "APIs: Batch/Async/Realtime; reasoning + native vision; Sep 2026 release",
-        "potentially_deprecated":  True,
-        "first_noticed_missing":   "2026-12-16",
     },
 }
