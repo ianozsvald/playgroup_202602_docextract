@@ -27,7 +27,7 @@ Browse results **without cloning** — mirrors of this repo’s playground on [n
 
 ## Key Findings
 
-> **Provider aggregates below** match `python score.py` over every `data/*_dev_extracted__*.tsv` file present on **2026-12-16** (**166** scored runs: **46** counted as OpenRouter — 39 under `playgroup_dev_extracted__openrouter__*.tsv` plus **7** legacy paths without a provider segment, which `score.py` treats as OpenRouter — plus **50** Doubleword, **33** V7, **12** Google, **2** Cerebras, and **23** Nebius). **Registries:** 39 OpenRouter keys, 44 Doubleword models (44 active; Async prices filled 2026-09-11 and re-checked against the live API `1h` tariff on 2026-12-11; 5 stubs auto-added: `dw-ergo`, `dw-minimax-m3.1-flash`, `dw-flint`, `dw-qwen4-35b`, `dw-deepseek-v4.1-flash-1214`), 32 V7 keys, 14 Google keys (12 active, 2 deprecated), 2 Cerebras keys, 24 Nebius keys (23 chat + 1 embedding, all stubs) — see `config_models_*.py`. Refresh numbers and [which-models-extracted-playground.html](which-models-extracted-playground.html) after new extractions: `python score.py` (check the printed **Provider summary**), then `python playground.py`.
+> **Provider aggregates below** match `python score.py` over every `data/*_dev_extracted__*.tsv` file present on **2026-12-16** (**166** scored runs: **46** counted as OpenRouter — 39 under `playgroup_dev_extracted__openrouter__*.tsv` plus **7** legacy paths without a provider segment, which `score.py` treats as OpenRouter — plus **50** Doubleword, **33** V7, **12** Google, **2** Cerebras, and **23** Nebius). **Registries:** 39 OpenRouter keys, 44 Doubleword models (44 active; Async prices filled 2026-09-11 and re-checked against the live API `1h` tariff on 2026-12-11; 5 stubs auto-added: `dw-ergo`, `dw-minimax-m3.1-flash`, `dw-flint`, `dw-qwen4-35b`, `dw-deepseek-v4.1-flash-1214`), 32 V7 keys, 14 Google keys (12 active, 2 deprecated), 2 Cerebras keys, 24 Nebius keys (23 chat + 1 embedding, all stubs) — see `providers/*/models.py`. Refresh numbers and [which-models-extracted-playground.html](which-models-extracted-playground.html) after new extractions: `python score.py` (check the printed **Provider summary**), then `python playground.py`.
 
 **V7 Go** is a third extraction backend (optional). Completed runs write `data/playgroup_dev_extracted__v7__*.tsv`; `python score.py` and the playground score them like OpenRouter and Doubleword.
 
@@ -42,11 +42,11 @@ Browse results **without cloning** — mirrors of this repo’s playground on [n
 | V7 Go | 33 | 33 | 0 | 0.833 | 0.852 | gpt4-1† | 62.8/85 (74%) | 123.8 | 0.0000 |
 | OpenRouter | 46 | 33 | 13 | 0.788 | 0.946 | gemini-3-pro | 59.9/85 (71%) | 1,037.9 | 0.1584 |
 
-† Same short label as `score.py` / the playground; TSV filenames and `extraction_stats.csv` use the full id `v7-go-agent-v2__gpt4-1`. **V7 cost** stays **0** in these aggregates until you set `price_in` / `price_out` in `config_models_v7.py`; **`batch_id`** in CSV is synthetic — see [V7 Go — Timing and cost](#v7-go--timing-and-cost).
+† Same short label as `score.py` / the playground; TSV filenames and `extraction_stats.csv` use the full id `v7-go-agent-v2__gpt4-1`. **V7 cost** stays **0** in these aggregates until you set `price_in` / `price_out` in `providers/v7/models.py`; **`batch_id`** in CSV is synthetic — see [V7 Go — Timing and cost](#v7-go--timing-and-cost).
 
 Doubleword’s snapshot **average** F1 among active models (0.843) edges OpenRouter’s (0.788), and Doubleword holds the highest **single-model** F1 (`dw-muse-spark-open`, 0.948 — global #1). `dw-deepseek-v4-pro-0813` is 2nd (0.947); OpenRouter’s `gemini-3-pro` is 3rd (0.946); `kimi-k3` and `kimi-k2.6` rank 4th/5th (0.944). **Google (direct)** benchmarks **12 active models** averaging F1 **0.940** (no failures); `google-gemini-3.8-flash` ties at rank 6 (F1=0.944); new `dw-kimi-k3.1-pro` enters at rank 8 (F1=0.944). **V7** averages **0.833** F1 with **no** failed runs among the 33 scored files. OpenRouter’s average is still reduced by free-tier failures; Doubleword’s average cost per active model (~$0.079) is lower than OpenRouter’s (~$0.158). V7 dollar totals stay at zero until pricing is mirrored into config (see [Auto-Sync Pricing](#auto-sync-pricing)).
 
-**Nebius Token Factory** (23 chat models benchmarked 2026-12-16) ranks `nebius-zai-org__GLM-5.2` global #1 at F1 0.952 — the new top of the leaderboard. Provider average F1 is **0.901** (2nd among all 6 providers), with 0 failed runs. Nebius pricing not yet set in `config_models_nebius.py`, so time/cost show as `—` in the playground and `python score.py`. `nebius-Qwen/Qwen3-Embedding-8B` is excluded from `--all-nebius` runs (embedding model; moved to bottom of registry).
+**Nebius Token Factory** (23 chat models benchmarked 2026-12-16) ranks `nebius-zai-org__GLM-5.2` global #1 at F1 0.952 — the new top of the leaderboard. Provider average F1 is **0.901** (2nd among all 6 providers), with 0 failed runs. Nebius pricing not yet set in `providers/nebius/models.py`, so time/cost show as `—` in the playground and `python score.py`. `nebius-Qwen/Qwen3-Embedding-8B` is excluded from `--all-nebius` runs (embedding model; moved to bottom of registry).
 
 **Cerebras** (2 models, one run each) ranks `cerebras-qwen-3.8-27b` second overall at F1 0.947 (0.948 is `dw-muse-spark-open`), on 11 of 11 rows after a retry filled a blank row. It is one of the more expensive models per run ($0.369 vs the ~$0.079 Doubleword average). `cerebras-gpt-oss-120b` scores F1 0.729 on **8 of 11 rows**: its last 3 rows failed with Cerebras token-quota (429) errors and then dropped connections, even after retries, so its F1 is partial-coverage and not comparable with full-coverage models.
 
@@ -67,7 +67,7 @@ Historical `gemini-2.0-flash`, `gemini-2.5-flash`, `gemini-3-flash`, and `gemini
 **Takeaways:**
 
 - **Nebius holds 4 of the global top 5** after the 2026-12-16 full benchmark. `nebius-zai-org__GLM-5.2` (F1=0.952) is global #1; `nebius-Qwen__Qwen3.8-27B` is 2nd (0.949); `dw-muse-spark-open` and `nebius-meta-models__muse-spark-open` tie at 3rd (0.948); `nebius-thinkingmachines__Inkling-2-Small` is 5th (0.947). Nebius averages F1 **0.901** across 23 chat models with **0 failures** — ranking 2nd among all 6 providers by average F1. **Doubleword** still holds ranks 3, 8–10 and the highest single-model Doubleword result (`dw-muse-spark-open`, 0.948). **Google direct** averages F1 0.940 (12 models, 0 failures), best at `google-gemini-3.8-flash` (0.944).
-- **48 of 50 Doubleword models produced usable results.** Standard text LLMs score F1 0.824–0.948. Newest additions: `dw-deepseek-v4.1-flash-1214` (F1=0.943, 11/11 rows, 24s) and `dw-qwen4-35b` (F1=0.902, 10/11 rows — row 10 exceeds its 32k ctx limit). `dw-flint` has no result: Doubleword blocks batch access to it with a routing rule (HTTP 403). Three OCR-specialist models were benchmarked: `dw-olmocr-2-7b-1025` (F1=0.090), `dw-lightonocr-2-1b-bbox-soup` (F1=0.000), and `dw-deepseek-ocr-2` (F1=0.335 via the **two-step OCR→extract** pipeline — step 1: OCR images → markdown via DeepSeek-OCR-2; step 2: markdown → JSON via `dw-qwen3-5-4b`; configured via `two_step_ocr` + `ocr_extract_model` in `config_models_doubleword.py`). Two models returned empty/zero-F1 results on the 2026-10-22 snapshot: `dw-qwen3.5-397b` and `dw-lightonocr-2-1b-bbox-soup`.
+- **48 of 50 Doubleword models produced usable results.** Standard text LLMs score F1 0.824–0.948. Newest additions: `dw-deepseek-v4.1-flash-1214` (F1=0.943, 11/11 rows, 24s) and `dw-qwen4-35b` (F1=0.902, 10/11 rows — row 10 exceeds its 32k ctx limit). `dw-flint` has no result: Doubleword blocks batch access to it with a routing rule (HTTP 403). Three OCR-specialist models were benchmarked: `dw-olmocr-2-7b-1025` (F1=0.090), `dw-lightonocr-2-1b-bbox-soup` (F1=0.000), and `dw-deepseek-ocr-2` (F1=0.335 via the **two-step OCR→extract** pipeline — step 1: OCR images → markdown via DeepSeek-OCR-2; step 2: markdown → JSON via `dw-qwen3-5-4b`; configured via `two_step_ocr` + `ocr_extract_model` in `providers/doubleword/models.py`). Two models returned empty/zero-F1 results on the 2026-10-22 snapshot: `dw-qwen3.5-397b` and `dw-lightonocr-2-1b-bbox-soup`.
 - **Free-tier models universally failed** on this task — the 15 zero-score runs are either free-tier or had context/format issues. This includes `llama-3.3-70b-free`, `gemma-3-27b-free`, `gemma-3n-free`, and others.
 - **Precision is consistently high across scoring models** (0.96–0.97), meaning when models extract a field, they're usually correct. The differentiator is recall — whether they find all fields.
 - **The hardest fields** are `income_annually_in_british_pounds` and `spending_annually_in_british_pounds` — even top models miss these on some documents.
@@ -95,21 +95,21 @@ V7 runs are **async** with **checkpoints** and **resume** (`data/.v7_checkpoints
 
 **Doubleword** — Two separate mechanisms:
 
-- **New-model auto-add** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `config_models_doubleword.py` is automatically appended as a minimal stub (`auto_added: True`, `price_in`/`price_out: 0.00`, `tier: standard`). The run proceeds immediately; review pricing and tier in the config afterward.
-- **Full docs pricing sync** (`SKIP_DOUBLEWORD_SYNC=1`, **disabled** by default): rewrites `config_models_doubleword.py` from the docs markdown pricing page. Disabled because Doubleword's docs identifiers don't match their batch API — `config_models_doubleword.py` has **manual corrections** (e.g. docs show `DeepSeek/DeepSeek-V4-Pro`; API expects `deepseek-ai/DeepSeek-V4-Pro`). To re-enable, remove `SKIP_DOUBLEWORD_SYNC` from `.env` (will overwrite manual edits).
+- **New-model auto-add** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `providers/doubleword/models.py` is automatically appended as a minimal stub (`auto_added: True`, `price_in`/`price_out: 0.00`, `tier: standard`). The run proceeds immediately; review pricing and tier in the config afterward.
+- **Full docs pricing sync** (`SKIP_DOUBLEWORD_SYNC=1`, **disabled** by default): rewrites `providers/doubleword/models.py` from the docs markdown pricing page. Disabled because Doubleword's docs identifiers don't match their batch API — `providers/doubleword/models.py` has **manual corrections** (e.g. docs show `DeepSeek/DeepSeek-V4-Pro`; API expects `deepseek-ai/DeepSeek-V4-Pro`). To re-enable, remove `SKIP_DOUBLEWORD_SYNC` from `.env` (will overwrite manual edits).
 
 Run `python -m providers.doubleword.sync --diff` for a dry-run report of new/gone models without writing any files.
 
-**OpenRouter** — The 39 models and their per-token pricing live in `config_models_openrouter.py` and are **maintained manually** in this repo; `extractor.py` does not fetch them from a remote pricing API.
+**OpenRouter** — The 39 models and their per-token pricing live in `providers/openrouter/models.py` and are **maintained manually** in this repo; `extractor.py` does not fetch them from a remote pricing API.
 
-**V7 Go** — Same as OpenRouter: **no auto-sync**. All **32** entries are hand-maintained in `config_models_v7.py`. Until you set realistic `price_in` / `price_out`, leaderboard **Cost($)** for V7 will usually read **0** even though V7 may bill you in their product UI.
+**V7 Go** — Same as OpenRouter: **no auto-sync**. All **32** entries are hand-maintained in `providers/v7/models.py`. Until you set realistic `price_in` / `price_out`, leaderboard **Cost($)** for V7 will usually read **0** even though V7 may bill you in their product UI.
 
 ### V7 Go — quick pointers
 
 | Topic | Where |
 |--------|--------|
 | Env vars, file upload, parent entities | [V7 Go (optional backend)](#v7-go-optional-backend) in the workflow |
-| Model short names and families | [V7 registry (`config_models_v7.py`)](#v7-registry) |
+| Model short names and families | [V7 registry (`providers/v7/models.py`)](#v7-registry) |
 | Refresh `providers/v7/agent_v2_template.json` from your live project | Run `python -m providers.v7.sync` (same API key + workspace + agent as extraction) |
 | One-page cheat sheet | [docs/v7-go.md](docs/v7-go.md) |
 
@@ -157,7 +157,7 @@ openrouter   glm-5.3                   text     11  0.942  0.975   0.910   77.4/
 ...
 ```
 
-*(Example `v7` row: F1 / time / cost come from your runs; cost often prints as `0` until you set pricing in `config_models_v7.py` — see [V7 Go — Timing and cost](#v7-go--timing-and-cost).)*
+*(Example `v7` row: F1 / time / cost come from your runs; cost often prints as `0` until you set pricing in `providers/v7/models.py` — see [V7 Go — Timing and cost](#v7-go--timing-and-cost).)*
 
 > **To update results:** run `python extractor.py` to extract with any new/missing models, then `python score.py` to regenerate the leaderboard. Regenerate the playground HTML with `python playground.py` (or `uv run python playground.py`).
 
@@ -195,7 +195,7 @@ Reads `data/playgroup_dev_in.tsv`, sends each row to `claude-3.5-haiku`, and pri
 
 ### 3. Run extraction across one or more models
 
-Pass one or more model names as arguments, or omit to run all registered models. The backend is **auto-detected from the model registries** in `config_models_*.py`: keys in `DOUBLEWORD_MODELS` use the Doubleword Batch API (async), keys in `V7_MODELS` use the V7 Go entity API (async), keys in `NEBIUS_MODELS` use the Nebius Token Factory API (sync), and keys in `OPENROUTER_MODELS` use OpenRouter (sync). Runs are idempotent — if the output file already exists for a model, that model is skipped.
+Pass one or more model names as arguments, or omit to run all registered models. The backend is **auto-detected from the model registries** in `providers/*/models.py`: keys in `DOUBLEWORD_MODELS` use the Doubleword Batch API (async), keys in `V7_MODELS` use the V7 Go entity API (async), keys in `NEBIUS_MODELS` use the Nebius Token Factory API (sync), and keys in `OPENROUTER_MODELS` use OpenRouter (sync). Runs are idempotent — if the output file already exists for a model, that model is skipped.
 
 ```bash
 # One OpenRouter model
@@ -210,14 +210,14 @@ python extractor.py
 # All OpenRouter models only
 python extractor.py --all-openrouter
 
-# All V7 Go models only (see config_models_v7.py and llm_v7.py)
+# All V7 Go models only (see providers/v7/models.py and providers/v7/client.py)
 python extractor.py --all-v7
 
 # All V7 models using a specific Go Agent v2 export JSON for this run (overrides per-model agent_template_json in config)
 python extractor.py --all-v7 --v7-agent-template path/to/your_project_export.json
 
 # Same template override when retrying failed V7 rows
-python extractor.py --all-v7 --v7-agent-template ./v7_go_agent_v2_template.json --retry-failed
+python extractor.py --all-v7 --v7-agent-template ./providers/v7/agent_v2_template.json --retry-failed
 
 # One Doubleword model (registry key dw-*)
 python extractor.py dw-qwen3-vl-30b
@@ -238,11 +238,11 @@ python extractor.py google-gemini-4-argon
 python extractor.py --all-google
 
 # Cerebras models (registry key cerebras-*; populate the registry first with
-# `python sync_cerebras_models.py --write`, which needs CEREBRAS_API_KEY)
+# `python python -m providers.cerebras.sync --write`, which needs CEREBRAS_API_KEY)
 python extractor.py --all-cerebras
 
 # Nebius Token Factory models (registry key nebius-*; populate the registry first with
-# `python sync_nebius_models.py --write`, which needs NEBIUS_TOKEN_FACTORY_KEY)
+# `python python -m providers.nebius.sync --write`, which needs NEBIUS_TOKEN_FACTORY_KEY)
 python extractor.py --all-nebius
 
 # Re-submit only rows that failed in the previous run (merges back into existing output files; Cerebras re-calls only error/blank rows)
@@ -255,7 +255,7 @@ python extractor.py dw-olmocr-2-7b-1025-fp8 dw-lightonocr-2-1b-bbox-soup --retry
 python extractor.py v7-go-agent-v2/claude-sonnet --retry-failed
 ```
 
-**`--v7-agent-template PATH`** — Optional. Path to a Go Agent v2 **project export JSON**. For every V7 model in that run, it sets `agent_template_json` to this file, overriding the value in `config_models_v7.py`. Use with `--all-v7`, explicit `v7-*` model names, or `--retry-failed` whenever V7 models are included. Relative paths resolve from the **repository root** (same rule as filenames in config). If the run has no V7 models, the flag is ignored with a warning.
+**`--v7-agent-template PATH`** — Optional. Path to a Go Agent v2 **project export JSON**. For every V7 model in that run, it sets `agent_template_json` to this file, overriding the value in `providers/v7/models.py`. Use with `--all-v7`, explicit `v7-*` model names, or `--retry-failed` whenever V7 models are included. Relative paths resolve from the **repository root** (same rule as filenames in config). If the run has no V7 models, the flag is ignored with a warning.
 
 Each run prints a per-provider plan (which models will run, skip, or resume) and executes extraction. Ctrl-C during Doubleword or V7 polling triggers a graceful shutdown — checkpoints are preserved and jobs resume on next run. On completion it prints a combined summary with completed/skipped/interrupted/failed counts. When a Doubleword batch completes with partial failures, the DW error file is automatically downloaded and the per-row rejection reasons (e.g. `context_length_exceeded`) are logged to the console and recorded. Use `--retry-failed` on a subsequent run to re-submit only those rows and merge the results back into the existing output file (Doubleword and V7 each maintain their own failed-row manifests). If a model is unavailable (e.g. `PermissionDenied` on submit), it is automatically recorded in the provider-specific unavailable-models file and skipped on future runs. For V7, skips also log a **resolved settings snapshot** (workspace, agent, file-field source, mode) and **actionable hints** derived from the stored failure reason (e.g. file-upload 404, DNS, parent entity mix-ups).
 
@@ -278,25 +278,25 @@ Each run prints a per-provider plan (which models will run, skip, or resume) and
 
 ### V7 Go (optional backend)
 
-V7 runs use `llm_v7.py`: each input row creates an **entity** on your agent with the combined prompt + OCR text in an input field (single-output agents), or follows the **Go Agent v2** flow (empty entity, PDF upload, then polling tool-backed output fields — see below). Configure the agent in [V7 Go](https://go.v7labs.com); API overview: [Create Entities Programmatically](https://docs.go.v7labs.com/reference/create-entities-programmatically).
+V7 runs use `providers/v7/client.py`: each input row creates an **entity** on your agent with the combined prompt + OCR text in an input field (single-output agents), or follows the **Go Agent v2** flow (empty entity, PDF upload, then polling tool-backed output fields — see below). Configure the agent in [V7 Go](https://go.v7labs.com); API overview: [Create Entities Programmatically](https://docs.go.v7labs.com/reference/create-entities-programmatically).
 
 **What you need in practice**
 
 1. A V7 Go **workspace** and **agent (project)** with properties that match this repo’s expectations (text/file input, JSON-shaped output — see `agent_template_json` on each registry row).
-2. `.env` entries for `V7_GO_API_KEY` (or `V7_API_KEY`), `V7_GO_WORKSPACE_ID`, and `V7_GO_AGENT_ID` (see table below). Optional slugs override defaults for non–v2 agents; for **Go Agent v2**, the bundled `v7_go_agent_v2_template.json` usually defines the File property — re-sync it from your project with `sync_v7_go_agent_template.py` if you change properties in the UI.
-3. A **registry key** from `config_models_v7.py` (e.g. `v7-go-agent-v2/claude-sonnet` or `v7-claude-4-5-opus`). Output files use `"/"` → `"__"` in the filename (e.g. `data/playgroup_dev_extracted__v7__v7-go-agent-v2__claude-sonnet.tsv`).
+2. `.env` entries for `V7_GO_API_KEY` (or `V7_API_KEY`), `V7_GO_WORKSPACE_ID`, and `V7_GO_AGENT_ID` (see table below). Optional slugs override defaults for non–v2 agents; for **Go Agent v2**, the bundled `providers/v7/agent_v2_template.json` usually defines the File property — re-sync it from your project with `python -m providers.v7.sync` if you change properties in the UI.
+3. A **registry key** from `providers/v7/models.py` (e.g. `v7-go-agent-v2/claude-sonnet` or `v7-claude-4-5-opus`). Output files use `"/"` → `"__"` in the filename (e.g. `data/playgroup_dev_extracted__v7__v7-go-agent-v2__claude-sonnet.tsv`).
 4. Run `python extractor.py <v7-key>` or `python extractor.py --all-v7`. Use `--v7-agent-template path/to/export.json` if you want to override the template path for that run without editing the config file.
 
 **Modes**
 
 | Mode | When | Behaviour |
 |------|------|-----------|
-| **Go Agent v2** | Entry has `agent_template_json` (e.g. `v7_go_agent_v2_template.json`) and `multimodal: True` | Empty entity, upload PDF per row to the resolved File property, poll tool-backed fields, merge into one JSON object per document. |
+| **Go Agent v2** | Entry has `agent_template_json` (e.g. `providers/v7/agent_v2_template.json`) and `multimodal: True` | Empty entity, upload PDF per row to the resolved File property, poll tool-backed fields, merge into one JSON object per document. |
 | **Single-output (legacy)** | No v2 template; multimodal or text | Create entity with fields filled from prompt + OCR text (or file upload for simple multimodal agents), poll one output property. |
 
-Most rows in `config_models_v7.py` today are **Go Agent v2** variants that differ only by `v7_property_model` (which model id V7 substitutes into the template tools).
+Most rows in `providers/v7/models.py` today are **Go Agent v2** variants that differ only by `v7_property_model` (which model id V7 substitutes into the template tools).
 
-Set in `.env` (or override per model in `config_models_v7.py`):
+Set in `.env` (or override per model in `providers/v7/models.py`):
 
 | Variable | Purpose |
 |----------|---------|
@@ -309,7 +309,7 @@ Set in `.env` (or override per model in `config_models_v7.py`):
 | `V7_GO_PARENT_ENTITY_ID` | For **collection (child)** projects only: parent **entity** UUID from the parent project — **not** the same as `V7_GO_AGENT_ID` (project id). Omit for standalone agents. If env equals the agent id, the client logs a warning and ignores it (avoids broken `POST /entities`). |
 | `V7_GO_BASE_URL` | API base (default `https://go.v7labs.com`). Prefer this host; `https://api.go.v7labs.com` often fails DNS — unset a bad `V7_GO_BASE_URL` rather than guessing. |
 
-**Go Agent v2** — Set `agent_template_json` on the model entry (e.g. `v7_go_agent_v2_template.json`) and `multimodal: True`. The runner creates entities with **no** `fields` key when the payload is empty (matches V7’s empty-entity shape); sending `{"fields": {}}` could return HTTP 500 on some API versions. It uploads each PDF to the resolved File property, then polls output tool fields and merges them into one JSON object (property names mapped in `llm_v7._V7_GO_AGENT_V2_PROPERTY_NAME_TO_KEY`).
+**Go Agent v2** — Set `agent_template_json` on the model entry (e.g. `providers/v7/agent_v2_template.json`) and `multimodal: True`. The runner creates entities with **no** `fields` key when the payload is empty (matches V7’s empty-entity shape); sending `{"fields": {}}` could return HTTP 500 on some API versions. It uploads each PDF to the resolved File property, then polls output tool fields and merges them into one JSON object (property names mapped in `providers.v7.client._V7_GO_AGENT_V2_PROPERTY_NAME_TO_KEY`).
 
 #### File property for Go Agent v2
 
@@ -317,7 +317,7 @@ Property ids in a template JSON export are **per-project**. If `V7_GO_AGENT_ID` 
 
 **Precedence** for which File property receives the PDF:
 
-1. Per-model `file_field_slug` in `config_models_v7.py` (if set).
+1. Per-model `file_field_slug` in `providers/v7/models.py` (if set).
 2. `V7_GO_FILE_FIELD_SLUG` — **unless** it is exactly the legacy default `document-pdf` while the template names a **different** File property id (e.g. `property_…`). In that case the client **ignores** the env value and uses the template id (many `.env` files set `document-pdf` for non-v2 models; applying it blindly to v2 caused `start_file_upload` 404).
 3. Otherwise the File property id parsed from `agent_template_json`.
 
@@ -327,7 +327,7 @@ If your agent lives in a **different** project than the JSON export, set `file_f
 
 Failed submit paths record the model in `data/.v7_unavailable_models.json` with a reason string. Later runs skip that model and log **resolved settings** (no secrets) plus **hints** (file-upload 404, workspace/agent unset, DNS, parent entity vs project id). To retry after fixing configuration, remove that model’s entry from the file or delete the file, then re-run.
 
-See [V7 Go — Timing and cost](#v7-go--timing-and-cost) in Key Findings for tokens, wall-clock, and `batch_id`; costs in stats stay at zero until you set pricing in `config_models_v7.py`.
+See [V7 Go — Timing and cost](#v7-go--timing-and-cost) in Key Findings for tokens, wall-clock, and `batch_id`; costs in stats stay at zero until you set pricing in `providers/v7/models.py`.
 
 ### 4. Score and rank all models
 
@@ -350,26 +350,26 @@ python score.py data/playgroup_dev_extracted__v7__v7-go-agent-v2__claude-sonnet.
 
 | File | Purpose |
 |---|---|
-| `llm_openrouter.py` | LLM client for OpenRouter (synchronous). Run directly for a smoke test. |
-| `llm_doubleword.py` | LLM client for Doubleword Batch API (async, direct batch management with checkpoint/resume). OCR models receive PDF pages as base64-encoded images via PyMuPDF; reasoning-model `<think>` blocks are stripped before JSON extraction. |
-| `llm_v7.py` | LLM client for [V7 Go](https://docs.go.v7labs.com/) (async HTTP: create entity per row, poll until output field ready; Go Agent v2: empty entity body, PDF upload, multi-field merge). Resolves file field and parent entity with guardrails; logs diagnostics for unavailable-model skips. Same orchestration hooks as `llm_doubleword.py` (`submit_batch`, `poll_batch`, `download_results`, checkpoints). |
+| `providers/openrouter/client.py` | LLM client for OpenRouter (synchronous). Run directly for a smoke test. |
+| `providers/doubleword/client.py` | LLM client for Doubleword Batch API (async, direct batch management with checkpoint/resume). OCR models receive PDF pages as base64-encoded images via PyMuPDF; reasoning-model `<think>` blocks are stripped before JSON extraction. |
+| `providers/v7/client.py` | LLM client for [V7 Go](https://docs.go.v7labs.com/) (async HTTP: create entity per row, poll until output field ready; Go Agent v2: empty entity body, PDF upload, multi-field merge). Resolves file field and parent entity with guardrails; logs diagnostics for unavailable-model skips. Same orchestration hooks as `providers/doubleword/client.py` (`submit_batch`, `poll_batch`, `download_results`, checkpoints). |
 | `extraction_and_prompt_example.py` | Simple single-model extraction loop, good for prompt experiments. |
 | `extractor.py` | Unified extraction runner. Auto-detects backend from registries (`DOUBLEWORD_MODELS`, `V7_MODELS`, `OPENROUTER_MODELS`, `GOOGLE_MODELS`, `CEREBRAS_MODELS`, `NEBIUS_MODELS`). At startup (for DW runs) auto-adds new DW API models as stubs; full docs pricing sync still disabled (`SKIP_DOUBLEWORD_SYNC=1`). Doubleword and V7 use async polling with checkpoint/resume; OpenRouter, Google, Cerebras, and Nebius are sync per row. Graceful Ctrl-C preserves checkpoints. Truncates OCR text to model context window (conservative 3 chars/token estimate). Doubleword: downloads DW error files for pre-processing rejections. Flags: `--completion-window`, `--all-doubleword`, `--all-openrouter`, `--all-v7`, `--v7-agent-template`, `--all-google`, `--all-cerebras`, `--all-nebius`, `--retry-failed`. |
-| `llm_google.py` | LLM client for Google DeepMind Gemini API (synchronous, via `google-genai` SDK). Requires `GEMINI_API_KEY`. Handles retries, usage tracking, and `<think>` block stripping for reasoning models. |
-| `config_models_google.py` | Google DeepMind model registry — 14 entries (12 active: 3 baselines + 9 thinking-level sweep variants `*-think-low/medium/high`; 2 deprecated → 3.1-pro / 3.8-flash). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `llm_google.py`. Prices are USD/M from [ai.google.dev/gemini-api/docs/pricing](https://ai.google.dev/gemini-api/docs/pricing). |
-| `sync_doubleword_models.py` | Syncs Doubleword model data. **New-model auto-add**: called by `extractor.py` at startup with `write=True` — appends stubs for API models not yet in config. **Full docs pricing sync**: disabled by default (`SKIP_DOUBLEWORD_SYNC=1`) because docs identifiers don't match batch API. Run standalone to reset to docs version. Run with `--diff` for dry-run new/gone report (no file writes); `--probe-api` to dump raw API model list. |
-| `sync_v7_go_agent_template.py` | Fetches the current V7 Go project + property list from the API and refreshes `v7_go_agent_v2_template.json` when the normalized JSON differs (stable ordering, tool placeholders for non-manual fields). Uses the same env vars as `llm_v7.py`. |
+| `providers/google/client.py` | LLM client for Google DeepMind Gemini API (synchronous, via `google-genai` SDK). Requires `GEMINI_API_KEY`. Handles retries, usage tracking, and `<think>` block stripping for reasoning models. |
+| `providers/google/models.py` | Google DeepMind model registry — 14 entries (12 active: 3 baselines + 9 thinking-level sweep variants `*-think-low/medium/high`; 2 deprecated → 3.1-pro / 3.8-flash). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`. Prices are USD/M from [ai.google.dev/gemini-api/docs/pricing](https://ai.google.dev/gemini-api/docs/pricing). |
+| `providers/doubleword/sync.py` | Syncs Doubleword model data. **New-model auto-add**: called by `extractor.py` at startup with `write=True` — appends stubs for API models not yet in config. **Full docs pricing sync**: disabled by default (`SKIP_DOUBLEWORD_SYNC=1`) because docs identifiers don't match batch API. Run standalone to reset to docs version. Run with `--diff` for dry-run new/gone report (no file writes); `--probe-api` to dump raw API model list. |
+| `python -m providers.v7.sync` | Fetches the current V7 Go project + property list from the API and refreshes `providers/v7/agent_v2_template.json` when the normalized JSON differs (stable ordering, tool placeholders for non-manual fields). Uses the same env vars as `providers/v7/client.py`. |
 | `score.py` | Scorer with F1/Precision/Recall. No args → ranked leaderboard; pass a filename → verbose field-by-field diff. Leaderboard **Model** column uses the same short display rule as the playground when shared `agent__` prefixes apply (see [Results](#results)). |
 | `utils.py` | Shared helpers (`extract_from_triple_backticks` — strips `<think>` blocks from reasoning models before extraction, `sanitize_error_message`, `get_logger`). |
-| `config_models_openrouter.py` | OpenRouter model registry — 39 models organised by tier. |
-| `config_models_doubleword.py` | Doubleword model registry — 44 entries (manually maintained; auto-sync disabled via `SKIP_DOUBLEWORD_SYNC=1`). |
-| `config_models_v7.py` | V7 Go model registry — short names (e.g. `v7-go-agent-v2/claude-sonnet`) mapped to display metadata; agent IDs and field slugs usually come from env (see “V7 Go” above). |
-| `config_models_google.py` | Google DeepMind model registry — 14 entries prefixed `google-*` (12 active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated). Requires `GEMINI_API_KEY`. |
+| `providers/openrouter/models.py` | OpenRouter model registry — 39 models organised by tier. |
+| `providers/doubleword/models.py` | Doubleword model registry — 44 entries (manually maintained; auto-sync disabled via `SKIP_DOUBLEWORD_SYNC=1`). |
+| `providers/v7/models.py` | V7 Go model registry — short names (e.g. `v7-go-agent-v2/claude-sonnet`) mapped to display metadata; agent IDs and field slugs usually come from env (see “V7 Go” above). |
+| `providers/google/models.py` | Google DeepMind model registry — 14 entries prefixed `google-*` (12 active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated). Requires `GEMINI_API_KEY`. |
 | `playground.py` | Generates `which-models-extracted-playground.html` from extraction results. Chart/table **labels** use short model names when safe (shared `agent__` prefix); embedded JSON keys stay full ids. Rankings use F1; heatmaps/errors use exact-match. Tables and charts share one row builder per tab — after regenerate, verify integrity (see `/docextract-workflow`). |
 
 ### Model Tiers
 
-#### OpenRouter (`config_models_openrouter.py`)
+#### OpenRouter (`providers/openrouter/models.py`)
 
 Models are grouped into four tiers by cost (per million input tokens):
 
@@ -380,7 +380,7 @@ Models are grouped into four tiers by cost (per million input tokens):
 | `great_value` | $0.30–$1.00 | `gemini-3.8-flash`, `kimi-k2.6`, `claude-3.5-haiku` |
 | `premium` | > $1.00 | `gemini-3.1-pro-preview`, `kimi-k3`, `glm-5.3` |
 
-#### Doubleword Batch API (`config_models_doubleword.py`)
+#### Doubleword Batch API (`providers/doubleword/models.py`)
 
 Prefixed with `dw-`. **44** registry entries (44 active), maintained manually (auto-sync disabled via `SKIP_DOUBLEWORD_SYNC=1` because Doubleword's docs show model identifiers that don't match their batch API — see [Auto-Sync Pricing](#auto-sync-pricing)). Prices are **Async** $/M from the live catalog (`docs.doubleword.ai/inference-api/models`); Batch 24h is cheaper. Embedding models are excluded (not used for extraction). OCR models receive PDF pages as base64-encoded images rendered via PyMuPDF.
 
@@ -394,7 +394,7 @@ Each model entry includes: model ID (manually corrected from API), `multimodal` 
 
 <a id="v7-registry"></a>
 
-#### V7 Go (`config_models_v7.py`)
+#### V7 Go (`providers/v7/models.py`)
 
 Registry keys start with `v7-`. Many use a **`v7-go-agent-v2/<variant>`** pattern: one shared Go Agent v2 layout (PDF + per-field tools), with `v7_property_model` selecting which provider model or V7 abstraction drives each tool. There is also a standalone key `v7-claude-4-5-opus` (same template style, no slash). In total the file defines **32** runnable short names; all are `multimodal` with PDF modality for this benchmark.
 
@@ -407,9 +407,9 @@ Registry keys start with `v7-`. Many use a **`v7-go-agent-v2/<variant>`** patter
 
 Each entry includes `model` (long label), `display` (short label), `tier: v7`, `ctx`, `price_in` / `price_out` (often `0` until you set pricing manually), `agent_template_json`, `input_field_slug`, `output_field_slug`, and optional `notes`. Workspace and agent UUIDs usually come from **environment variables**, not from the dict — see **V7 Go (optional backend)** above.
 
-To list keys from the shell: `python -c "from config_models_v7 import V7_MODELS; print('\n'.join(sorted(V7_MODELS)))"`.
+To list keys from the shell: `python -c "from providers.v7.models import V7_MODELS; print('\n'.join(sorted(V7_MODELS)))"`.
 
-#### Google DeepMind (`config_models_google.py`)
+#### Google DeepMind (`providers/google/models.py`)
 
 Prefixed with `google-`. **14** entries (12 active, 2 deprecated) accessed directly via the Gemini API (Google AI Studio). Requires `GEMINI_API_KEY` in `.env`. Runs are synchronous (one request per row), same as OpenRouter. Prices are USD/M from the [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing).
 
@@ -426,7 +426,7 @@ Each active model has a **baseline** entry (no thinking config) plus **three thi
 | `pro` | `google-gemini-2.5-pro` | ⚠️ Deprecated (404) — use `google-gemini-3.1-pro` |
 | `flash` | `google-gemini-2.5-flash` | ⚠️ Deprecated (404) — use `google-gemini-3.8-flash` |
 
-#### Cerebras (`config_models_cerebras.py`)
+#### Cerebras (`providers/cerebras/models.py`)
 
 Prefixed with `cerebras-`. **2 models** served via the Cerebras Inference Cloud OpenAI-compatible API (`https://api.cerebras.ai/v1`). Requires `CEREBRAS_API_KEY`. Runs are synchronous (one request per row), same as OpenRouter and Google. Prices are USD/M from [cerebras.ai/pricing](https://www.cerebras.ai/pricing).
 
@@ -437,17 +437,17 @@ Developer tier (self-serve, pay-as-you-go) exposes exactly two models via `/v1/m
 | `standard` | `cerebras-gpt-oss-120b` | $0.35 | $0.75 | OpenAI OSS 120B; ~3,000 tok/s. Text-only. |
 | `premium` | `cerebras-qwen-3.8-27b` | $0.99 | $1.49 | Alibaba Qwen 3.8 27B; ~1,850 tok/s. Vision-capable (image inputs). |
 
-Populate the registry before first use: `python sync_cerebras_models.py --write` (needs `CEREBRAS_API_KEY`).
+Populate the registry before first use: `python python -m providers.cerebras.sync --write` (needs `CEREBRAS_API_KEY`).
 
 **Latest run (2026-12-15):** `cerebras-qwen-3.8-27b` — 11 of 11 rows after retry, F1 0.947, $0.369 total. `cerebras-gpt-oss-120b` — 8 of 11 rows, F1 0.729, $0.019 total; rows 5, 8, 10 have prompts of ~93k, ~122k, and ~251k tokens respectively, all exceeding the Cerebras developer-tier 60k tokens-per-minute cap. These rows **cannot succeed** on this tier regardless of wait time — they are a provider-tier ceiling, not a transient quota hit. Accepted at 8/11; upgrade to a higher Cerebras tier or use a different provider to process those three large PDFs.
 
-#### Nebius Token Factory (`config_models_nebius.py`)
+#### Nebius Token Factory (`providers/nebius/models.py`)
 
 Prefixed with `nebius-{org}/{model}` (the `/` is preserved in-memory; output filenames replace it with `__`). **24 models** served via the Nebius Token Factory OpenAI-compatible API (`https://api.studio.nebius.ai/v1`). Requires `NEBIUS_TOKEN_FACTORY_KEY`. Runs are synchronous (one request per row), same as OpenRouter, Google, and Cerebras. All 24 entries are stubs with `price_in: 0 / price_out: 0 / tier: "unknown"` — set pricing manually after confirming rates.
 
 Known embedding model (will fail at extraction time — skip or remove): `nebius-Qwen/Qwen3-Embedding-8B`. Known multimodal (image inputs): `nebius-nvidia/Nemotron-3.5-Super-VL`.
 
-Populate/refresh the registry: `python sync_nebius_models.py --write` (needs `NEBIUS_TOKEN_FACTORY_KEY`). To list live model IDs without writing: `python sync_nebius_models.py --probe`.
+Populate/refresh the registry: `python -m providers.nebius.sync --write` (needs `NEBIUS_TOKEN_FACTORY_KEY`). To list live model IDs without writing: `python -m providers.nebius.sync --probe`.
 
 **Smoke test (2026-12-16):** `nebius-deepseek-ai/DeepSeek-V4-Pro-0813` — 11/11 rows, all 8 fields found (cost $0.00 — pricing not yet set in registry).
 
