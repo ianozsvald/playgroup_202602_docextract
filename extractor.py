@@ -2240,8 +2240,7 @@ def _resolve_model(model_short_name):
     """Return backend string ('google', 'doubleword', 'v7', or 'openrouter') or exit with error.
 
     potentially_deprecated models are NOT skipped — they still run normally.
-    Only a manually set 'deprecated': True flag would retire a model (if that
-    logic is ever added in future).
+    Models with 'deprecated': True are blocked and cause a hard exit.
     """
     if model_short_name in GOOGLE_MODELS:
         return "google"
@@ -2253,7 +2252,11 @@ def _resolve_model(model_short_name):
     if model_short_name in V7_MODELS or model_short_name.split("/")[0] in _v7_prefixes:
         return "v7"
     if model_short_name in DOUBLEWORD_MODELS:
-        _warn_potentially_deprecated(model_short_name, DOUBLEWORD_MODELS[model_short_name])
+        cfg = DOUBLEWORD_MODELS[model_short_name]
+        if cfg.get("deprecated"):
+            log.error("[Extractor] '{}' is deprecated and cannot be run. Remove it from your model list.", model_short_name)
+            sys.exit(1)
+        _warn_potentially_deprecated(model_short_name, cfg)
         return "doubleword"
     if model_short_name in OPENROUTER_MODELS:
         _warn_potentially_deprecated(model_short_name, OPENROUTER_MODELS[model_short_name])

@@ -283,6 +283,13 @@ DOUBLEWORD_MODELS = {
         "potentially_deprecated":  True,
         "first_noticed_missing":   "2026-12-16",
     },
+    # ═══════════════════════════════════════════════════════════
+    #  DEPRECATED MODELS
+    #  Confirmed unavailable — not just missing from pricing page.
+    #  Set "deprecated": True; kept for historical reference only.
+    #  extractor.py skips these at startup.
+    # ═══════════════════════════════════════════════════════════
+
     "dw-flint": {
         "model":      "RecursiveSI/flint",
         "multimodal": False,
@@ -290,8 +297,8 @@ DOUBLEWORD_MODELS = {
         "tier":       "standard",
         "price_in":   0.00, "price_out": 0.00,
         "ctx":        262_000,
-        "notes":      "No published price. Blocked by a DW 403 routing rule.",
-        "potentially_deprecated":  True,
+        "notes":      "No published price. Blocked by a DW routing rule (HTTP 403 on all batch requests). Confirmed deprecated 2026-12-17.",
+        "deprecated":              True,
         "first_noticed_missing":   "2026-12-16",
     },
     "dw-qwen4-35b": {
