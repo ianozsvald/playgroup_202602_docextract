@@ -34,7 +34,7 @@ log = get_logger("sync_dw")
 
 # The .md endpoint returns clean markdown with a parseable pricing table
 PRICING_URL = "https://docs.doubleword.ai/inference-api/model-pricing.md"
-CONFIG_PATH = "config_models_doubleword.py"
+CONFIG_PATH = str(__import__("pathlib").Path(__file__).parent / "models.py")
 
 # DW Batch API — canonical model ID source (OpenAI-compatible /v1/models endpoint)
 DW_API_MODELS_URL = "https://api.doubleword.ai/v1/models"
@@ -816,6 +816,9 @@ def sync(write=True):
 
 
 if __name__ == "__main__":
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent.parent))
     import argparse
     from dotenv import load_dotenv
     load_dotenv()

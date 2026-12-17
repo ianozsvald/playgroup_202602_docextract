@@ -1,5 +1,5 @@
 import csv
-import llm_openrouter
+import providers.openrouter.client as llm_openrouter
 from utils import get_logger
 
 log = get_logger("example")

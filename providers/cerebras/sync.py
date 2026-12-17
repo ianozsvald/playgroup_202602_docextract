@@ -16,14 +16,14 @@ import sys
 import httpx
 from dotenv import load_dotenv
 
-from config_models_cerebras import CEREBRAS_MODELS
+from providers.cerebras.models import CEREBRAS_MODELS
 from utils import get_logger
 
 log = get_logger("sync_cerebras")
 
 load_dotenv()
 
-CONFIG_PATH = "config_models_cerebras.py"
+CONFIG_PATH = str(__import__("pathlib").Path(__file__).parent / "models.py")
 MODELS_URL = "https://api.cerebras.ai/v1/models"
 TIMEOUT_SECS = 20
 
@@ -123,4 +123,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent.parent))
     sys.exit(main())

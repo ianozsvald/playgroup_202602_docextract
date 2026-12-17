@@ -20,7 +20,7 @@ class TestConfigModelsGoogleShould:
         Then it contains Gemini 4 Argon, 2.5 Flash, 2.5 Pro, and 3.8 Flash
         """
         ### Given
-        from config_models_google import GOOGLE_MODELS
+        from providers.google.models import GOOGLE_MODELS
 
         ### When
         expected_models = [
@@ -43,7 +43,7 @@ class TestConfigModelsGoogleShould:
         Then all 9 thinking-level variants (3 models × 3 levels) are present with correct thinking_level values
         """
         ### Given
-        from config_models_google import GOOGLE_MODELS
+        from providers.google.models import GOOGLE_MODELS
 
         ### When
         sweep_keys = [
@@ -75,7 +75,7 @@ class TestConfigModelsGoogleShould:
         Then it is None for all of them (API default)
         """
         ### Given
-        from config_models_google import GOOGLE_MODELS
+        from providers.google.models import GOOGLE_MODELS
 
         ### When
         baseline_keys = [
@@ -99,7 +99,7 @@ class TestConfigModelsGoogleShould:
         Then each has required keys: model, tier, ctx, price_in, price_out, multimodal, modalities
         """
         ### Given
-        from config_models_google import GOOGLE_MODELS
+        from providers.google.models import GOOGLE_MODELS
         required_keys = {"model", "tier", "ctx", "price_in", "price_out", "multimodal", "modalities"}
 
         ### When / Then
@@ -122,7 +122,7 @@ class TestLlmGoogleShould:
         Then the prompt is safely truncated before calling the API
         """
         ### Given
-        import llm_google
+        import providers.google.client as llm_google
 
         prompt_template = "Extract JSON: "
         huge_text = "A" * 50_000
@@ -168,7 +168,7 @@ class TestLlmGoogleShould:
         Then it extracts the raw JSON text from inside the code block
         """
         ### Given
-        import llm_google
+        import providers.google.client as llm_google
 
         raw_output = "Here is the extracted information:\n```json\n{\n  \"charity_number\": \"1132766\"\n}\n```\nHope that helps!"
         mock_choice = MagicMock()
@@ -204,7 +204,7 @@ class TestLlmGoogleShould:
         Then it catches the 429, sleeps with backoff, and succeeds on the subsequent attempt
         """
         ### Given
-        import llm_google
+        import providers.google.client as llm_google
 
         mock_choice = MagicMock()
         mock_choice.message.content = '{"charity_number": "999"}'
@@ -245,7 +245,7 @@ class TestLlmGoogleShould:
         Then it raises a clear ValueError instructing how to set it
         """
         ### Given
-        import llm_google
+        import providers.google.client as llm_google
 
         ### When / Then
         with patch.dict("os.environ", {}, clear=True):
@@ -261,7 +261,7 @@ class TestLlmGoogleShould:
         Then it resolves to the underlying Gemini API identifier
         """
         ### Given
-        import llm_google
+        import providers.google.client as llm_google
 
         ### When / Then
         assert llm_google._resolve_api_model("google-gemini-4-argon") == "gemini-4-argon"
@@ -277,7 +277,7 @@ class TestLlmGoogleShould:
         Then it configures base_url to Google endpoint and sets api_key
         """
         ### Given
-        import llm_google
+        import providers.google.client as llm_google
 
         ### When
         with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key-123"}):
@@ -296,7 +296,7 @@ class TestLlmGoogleShould:
         Then it raises after exceeding retries
         """
         ### Given
-        import llm_google
+        import providers.google.client as llm_google
 
         ### When / Then
         with patch.object(llm_google, "_get_client") as mock_get_client:
@@ -316,7 +316,7 @@ class TestLlmGoogleShould:
         Then reasoning_effort='low' is passed directly to chat.completions.create
         """
         ### Given
-        import llm_google
+        import providers.google.client as llm_google
 
         mock_choice = MagicMock()
         mock_choice.message.content = '{"charity_number": "123"}'
@@ -353,7 +353,7 @@ class TestLlmGoogleShould:
         Then extra_body is NOT passed to chat.completions.create
         """
         ### Given
-        import llm_google
+        import providers.google.client as llm_google
 
         mock_choice = MagicMock()
         mock_choice.message.content = '{"charity_number": "456"}'

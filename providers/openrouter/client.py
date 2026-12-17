@@ -7,7 +7,7 @@ import utils
 from utils import get_logger, add_file_logger
 
 logger = get_logger(__name__)
-add_file_logger("llm_openrouter_calls.log", name_filter=__name__)
+add_file_logger("logs/llm_openrouter_calls.log", name_filter=__name__)
 
 load_dotenv()
 

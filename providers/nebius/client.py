@@ -17,11 +17,11 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 import utils
-from config_models_nebius import NEBIUS_MODELS
+from providers.nebius.models import NEBIUS_MODELS
 from utils import add_file_logger, get_logger
 
 logger = get_logger(__name__)
-add_file_logger("llm_nebius_calls.log", name_filter=__name__)
+add_file_logger("logs/llm_nebius_calls.log", name_filter=__name__)
 
 load_dotenv()
 

@@ -14,11 +14,11 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 import utils
-from config_models_cerebras import CEREBRAS_MODELS
+from providers.cerebras.models import CEREBRAS_MODELS
 from utils import add_file_logger, get_logger
 
 logger = get_logger(__name__)
-add_file_logger("llm_cerebras_calls.log", name_filter=__name__)
+add_file_logger("logs/llm_cerebras_calls.log", name_filter=__name__)
 
 load_dotenv()
 
