@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a **multi-model LLM benchmark** that extracts structured fields from UK charity financial PDFs. It compares dozens of models across three backends:
 - **OpenRouter** (39 models, sync)
-- **Doubleword Batch API** (44 registry entries, 44 active, async with checkpoints)
+- **Doubleword Batch API** (44 registry entries, 22 confirmed-active as of 2026-12-17, async with checkpoints)
 - **V7 Go** (32 models, async entity API with checkpoints)
 
 The benchmark scores each model using F1/Precision/Recall and generates an interactive HTML playground for analysis.
@@ -335,7 +335,7 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Playground integrity**: After `python playground.py`, numbers in every tab must match `score.py` / `extraction_stats.csv` / TSVs, and tables must stay in sync with charts — enforce via `/docextract-workflow` (do not hand-edit the HTML)
 - **Short labels in UI**: When all `__`-suffixed models share the same agent prefix, leaderboards and playground show shortened names (e.g., `gpt4-1`), but filenames and CSV stay full-length
 - **OpenRouter tiers** (in `providers/openrouter/models.py`): `free`, `ultra_cheap` (<$0.30/M), `great_value` ($0.30–$1.00/M), `premium` (>$1.00/M)
-- **Doubleword tiers** (in `providers/doubleword/models.py`): `budget`, `standard`, `premium`; prices are **Async (`1h` tariff)** $/M, checked against the live API `GET https://api.doubleword.ai/v1/models?include=pricing` (needs `DOUBLEWORD_API_KEY`; the docs catalog at `docs.doubleword.ai/inference-api/models` is a cross-check only). Batch 24h is cheaper; default extractor window remains `1h`. Costs for stored runs are recomputed from tokens with the tariff in effect on the run date; runs before a price change keep the price recorded at the time.
+- **Doubleword tiers** (in `providers/doubleword/models.py`): `budget`, `standard`, `premium`, `ocr`; prices are **Async (`1h` tariff)** $/M, last synced from app.doubleword.ai/models 2026-12-17, checked against the live API `GET https://api.doubleword.ai/v1/models?include=pricing` (needs `DOUBLEWORD_API_KEY`; the docs catalog at `docs.doubleword.ai/inference-api/models` is a cross-check only). Batch 24h is cheaper; default extractor window remains `1h`. Costs for stored runs are recomputed from tokens with the tariff in effect on the run date; runs before a price change keep the price recorded at the time.
 - **Doubleword config metadata**: Each entry has `intelligence` score, `quantization`, `apis` (batch/async/realtime), `params_total`/`params_active`, `thinking_default`, `dottxt` flag (structured gen), `ocr` flag with `ocr_prompt`/`ocr_max_image_dim`, optional `two_step_ocr` + `ocr_extract_model`, `description`, and `usage_notes`
 - **Reasoning model handling**: `<think>` blocks from reasoning models (GLM-5.1, Qwen3.5 family) are stripped by `utils.extract_from_triple_backticks` before JSON extraction
 - **OCR models**: Receive PDF pages as base64-encoded JPEG images via PyMuPDF (not OCR text); configured with `ocr: True` and model-specific prompts in the registry
