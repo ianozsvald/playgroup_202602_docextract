@@ -2,6 +2,15 @@
 # Verify model availability at https://app.doubleword.ai/ before running
 # Pricing: 1h batch tier (USD per 1M tokens) — synced from app.doubleword.ai/models 2026-12-17
 # Models are NEVER removed — potentially_deprecated ones are flagged, not deleted.
+#
+# Field guide:
+#   multimodal / modalities — API capability metadata from the DW app (informational).
+#     Does NOT affect how the extractor sends data to the API.
+#   ocr: True               — Operational flag. Makes the extractor send PDF pages as
+#     base64 JPEG images (via PyMuPDF) instead of OCR-extracted text. Only set this for
+#     purpose-built OCR models (tier="ocr") or models where image-mode extraction has been
+#     verified to outperform text mode. General-purpose multimodal LLMs run correctly in
+#     text mode without ocr: True.
 
 DOUBLEWORD_MODELS = {
 
