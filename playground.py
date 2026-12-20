@@ -960,6 +960,10 @@ function providerBadgeForId(p){
 function allProviders(){
   return [...new Set(Object.values(RAW.model_providers||{}))]
 }
+/** Providers that have at least one scored extraction TSV. Unrun registry stubs stay in the catalog only. */
+function scoredProviders(){
+  return [...new Set(allModels().map(providerFor))]
+}
 
 // ── Tab switching ─────────────────────────────────────────────────────────
 
@@ -1004,7 +1008,7 @@ function renderRankings(){
   // Stats bar
   const mods = allModels()
   const active = activeModels()
-  const providers = allProviders()
+  const providers = scoredProviders()
   const topF1 = bestF1()
   const topModel = active.reduce((best,m)=>f1Score(m)>f1Score(best)?m:best, active[0])
   document.getElementById('stats-bar').innerHTML = `
@@ -1195,7 +1199,7 @@ function renderProviderSummary(){
 
 /** Single source of truth for per-provider aggregates (Rankings summary + Provider Analysis). */
 function providerAggRows(){
-  return allProviders().sort().map(p=>{
+  return scoredProviders().sort().map(p=>{
     const models = allModels().filter(m=>providerFor(m)===p)
     const active = models.filter(m=>f1Score(m)>0)
     const failed = models.length - active.length
@@ -1755,12 +1759,16 @@ function renderProviderAnalysis(){
   const mods = allModels()
 
   // Stats bar
-  const totalConfigured = Object.keys(RAW.model_meta||{}).length
+  const totalConfigured = catalogModels().length
   const totalRun = mods.length
   const totalActive = activeModels().length
   const dwCount = mods.filter(m=>providerFor(m)==='doubleword').length
   const orCount = mods.filter(m=>providerFor(m)==='openrouter').length
   const v7Count = mods.filter(m=>providerFor(m)==='v7').length
+  const googleCount = mods.filter(m=>providerFor(m)==='google').length
+  const cerebrasCount = mods.filter(m=>providerFor(m)==='cerebras').length
+  const nebiusCount = mods.filter(m=>providerFor(m)==='nebius').length
+  const fireworksCount = mods.filter(m=>providerFor(m)==='fireworks').length
   document.getElementById('provider-stats-bar').innerHTML = `
     <div class="stat-card"><div class="val">${providers.length}</div><div class="lbl">Providers</div></div>
     <div class="stat-card"><div class="val">${totalConfigured}</div><div class="lbl">Models configured</div></div>
@@ -1769,6 +1777,10 @@ function renderProviderAnalysis(){
     <div class="stat-card"><div class="val">${orCount}</div><div class="lbl">OpenRouter</div></div>
     <div class="stat-card"><div class="val">${dwCount}</div><div class="lbl">Doubleword</div></div>
     <div class="stat-card"><div class="val">${v7Count}</div><div class="lbl">V7 Go</div></div>
+    <div class="stat-card"><div class="val">${googleCount}</div><div class="lbl">Google DeepMind</div></div>
+    <div class="stat-card"><div class="val">${cerebrasCount}</div><div class="lbl">Cerebras</div></div>
+    <div class="stat-card"><div class="val">${nebiusCount}</div><div class="lbl">Nebius</div></div>
+    <div class="stat-card"><div class="val">${fireworksCount}</div><div class="lbl">Fireworks AI</div></div>
   `
 
   // Provider F1 comparison — same aggregates as Rankings Provider Summary
@@ -1810,9 +1822,10 @@ function renderProviderAnalysis(){
   // Tier distribution chart (buckets v7-* sub-tiers into V7; unknown → Other)
   const tierColors = {'free':'#94a3b8','budget':'#60a5fa','ultra-cheap':'#3b82f6','standard':'#34d399','great-value':'#10b981','premium':'#f59e0b','v7':'#8b5cf6','other':'#64748b'}
   const tierLabels = ['free','budget','ultra-cheap','standard','great-value','premium','v7','other']
+  const scored = scoredProviders().sort()
   const datasets = tierLabels.map(t=>({
     label: tierLabel(t),
-    data: providers.map(p=>{
+    data: scored.map(p=>{
       return mods.filter(m=>{
         if(providerFor(m)!== p) return false
         return providerChartTierBucket(metaFor(m)?.tier)=== t
@@ -1825,7 +1838,7 @@ function renderProviderAnalysis(){
   if(chartProviderTiers) chartProviderTiers.destroy()
   chartProviderTiers = new Chart(ctx2,{
     type:'bar',
-    data:{labels: providers.map(p=>providerChartLabel(p)), datasets},
+    data:{labels: scored.map(p=>providerChartLabel(p)), datasets},
     options:{
       responsive:true, maintainAspectRatio:false, animation:false,
       plugins:{legend:{position:'top'}},
@@ -2002,8 +2015,8 @@ function renderEvolution(){
     <table>
       <tr><td style="font-weight:600">Documents in corpus</td><td>${RAW.doc_names.length} charity PDFs (UK, 100+ pages each)</td></tr>
       <tr><td style="font-weight:600">Fields extracted per doc</td><td>${RAW.fields.length} (identity, financial, address)</td></tr>
-      <tr><td style="font-weight:600">Models configured</td><td>${allModels().length} total, ${active.length} functional, ${failed} failed (F1=0)</td></tr>
-      <tr><td style="font-weight:600">API providers</td><td>${allProviders().map(p=>providerChartLabel(p)).join(', ')} (${allProviders().length} providers)</td></tr>
+      <tr><td style="font-weight:600">Models scored</td><td>${allModels().length} total, ${active.length} functional, ${failed} failed (F1=0)</td></tr>
+      <tr><td style="font-weight:600">API providers</td><td>${scoredProviders().map(p=>providerChartLabel(p)).join(', ')} (${scoredProviders().length} providers)</td></tr>
       <tr><td style="font-weight:600">Total field comparisons</td><td>${totalExtractions} expected values scored</td></tr>
       <tr><td style="font-weight:600">Best model (F1)</td><td><strong>${modelDisplayName(bestModelF1)}</strong> at F1=${f1Score(bestModelF1).toFixed(3)}</td></tr>
       <tr><td style="font-weight:600">Average F1</td><td>${avgF1.toFixed(3)} across ${active.length} functional models</td></tr>

@@ -77,7 +77,8 @@ class TestModelKeyAliasesShould:
 
         ### Then
         assert nebius, "expected scored Nebius TSV rows"
-        assert any(row["elapsed_secs"] > 0 for row in nebius)
+        missing = [row["model_name"] for row in nebius if not row.get("elapsed_secs")]
+        assert missing == []
 
     def test_given_playground_loaders_when_read_then_nebius_tsv_names_resolve(self) -> None:
         """
