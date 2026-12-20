@@ -106,6 +106,32 @@ class TestFireworksClientShould:
             client.chat.completions.create.call_args.kwargs["model"]
             == "accounts/fireworks/models/glm-5p3-flash"
         )
+        assert client.chat.completions.create.call_args.kwargs["max_tokens"] > 8192
+
+    def test_given_default_fireworks_cap_when_called_then_max_tokens_exceeds_2048(self, monkeypatch) -> None:
+        """
+        Scenario: Fireworks defaults omitted max_tokens to 2048, which can truncate JSON
+        Slice: fireworks-provider
+        Given a mocked Fireworks client
+        When call_llm runs
+        Then the request sets max_tokens above the 8192 cap that still truncated one PDF
+        """
+        ### Given
+        import providers.fireworks.client as llm_fireworks
+
+        monkeypatch.setenv("FIREWORKS_API_KEY", "test-key")
+        client = MagicMock()
+        client.chat.completions.create.return_value = _fake_chat_response(
+            '```\n{"charity_number": "1132766"}\n```'
+        )
+
+        ### When
+        with patch.object(llm_fireworks, "_get_client", return_value=client):
+            llm_fireworks.call_llm("fireworks-glm-5p3-flash", "PROMPT ", "doc text")
+
+        ### Then
+        assert client.chat.completions.create.call_args.kwargs["max_tokens"] == llm_fireworks.MAX_COMPLETION_TOKENS
+        assert llm_fireworks.MAX_COMPLETION_TOKENS > 8192
 
     def test_given_empty_content_when_called_then_reasoning_content_is_used(self, monkeypatch) -> None:
         """

@@ -35,6 +35,10 @@ BASE_URL = "https://api.fireworks.ai/inference/v1"
 RETRY_MARKERS = utils.SYNC_RETRY_MARKERS
 # Large charity PDFs can take minutes; 300s matches the Nebius sync-client timeout.
 REQUEST_TIMEOUT_SECS = 300.0
+# Fireworks defaults omitted max_tokens to 2048, which can cut reasoning traces
+# before the extraction JSON. One starter-model PDF used 8192 tokens and still
+# returned no JSON, so 32768 leaves room for longer thinking plus the payload.
+MAX_COMPLETION_TOKENS = 32768
 _API_PREFIX = "accounts/fireworks/models/"
 
 
@@ -117,7 +121,11 @@ def call_llm(
     client = _get_client()
     t0 = time.time()
     response = utils.call_with_backoff(
-        lambda: client.chat.completions.create(model=api_model, messages=messages),
+        lambda: client.chat.completions.create(
+            model=api_model,
+            messages=messages,
+            max_tokens=MAX_COMPLETION_TOKENS,
+        ),
         label="Fireworks",
         model_name=api_model,
         retry_markers=RETRY_MARKERS,
