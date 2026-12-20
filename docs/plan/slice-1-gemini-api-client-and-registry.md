@@ -70,7 +70,11 @@ Execution sequence: RED → GREEN → REFACTOR PROD → REFACTOR TESTS → VERIF
 ## After-Checks [GATE]
 - [ ] Code committed with `feat(slice-1): ...` message
 - [ ] Automated tests pass with 100% GWT clause coverage
+- [ ] Specification coverage: every GWT clause has ≥1 test (BDD/GWT-first, §2); essential error paths covered (90–100% of clauses)
+- [ ] Branch coverage: 100% target; tool configured with fail_under=100; exclusions documented (§12 — test-writing-craft-quality.mdc)
+- [ ] Mutation testing run if slice is feature-complete: survival budget met (§23)
 - [ ] Complexity within threshold (CC ≤ 10)
+- [ ] Complexity evidence: policy is `reporting` until a repo-native tool is confirmed; tool/threshold `TBD — verify from existing quality tooling`; local report and reviewer-summary locations recorded; any CI PR update replaces a stable marker idempotently
 - [ ] Zero type errors and dead code
 - [ ] Doc audit completed
 

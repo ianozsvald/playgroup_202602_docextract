@@ -23,9 +23,12 @@ add_file_logger("logs/llm_cerebras_calls.log", name_filter=__name__)
 load_dotenv()
 
 BASE_URL = "https://api.cerebras.ai/v1"
-# Cerebras signals rate limits as 429 and overload as 503. Transient network drops
-# ("Connection error.") also fail a row, so they are retried with the same backoff.
-RETRY_MARKERS = ("429", "503", "connection error")
+RETRY_MARKERS = utils.SYNC_RETRY_MARKERS
+# Cerebras is fast, but one stored qwen row took 130s; 180s leaves headroom
+# without copying the long OpenRouter/Google timeout.
+REQUEST_TIMEOUT_SECS = 180.0
+# Reserve room for the JSON reply so a large completion cannot silently overflow TPM.
+COMPLETION_TOKEN_CUSHION = 2000
 
 # Rolling token-per-minute budget. CEREBRAS_TPM_BUDGET defaults to 60 000 — a
 # conservative value below the developer-tier cap that avoids quota storms.
@@ -57,18 +60,12 @@ def _record_tokens(actual_tokens: int) -> None:
 
 def _retry_after_secs(exc: Exception) -> int | None:
     """Return the Retry-After header value (seconds) from a 429 exception, or None."""
-    response = getattr(exc, "response", None)
-    if response is None:
-        return None
-    headers = getattr(response, "headers", None) or {}
-    for key in ("retry-after", "Retry-After"):
-        val = headers.get(key)
-        if val is not None:
-            try:
-                return int(val)
-            except (ValueError, TypeError):
-                pass
-    return None
+    return utils.retry_after_secs(exc)
+
+
+def _estimate_tokens(prompt: str) -> int:
+    """Prompt chars/4 plus a completion cushion, used by the TPM pacer."""
+    return len(prompt) // 4 + COMPLETION_TOKEN_CUSHION
 
 
 def _get_api_key() -> str:
@@ -87,7 +84,7 @@ def _get_client() -> OpenAI:
     return OpenAI(
         base_url=BASE_URL,
         api_key=_get_api_key(),
-        timeout=60.0,
+        timeout=REQUEST_TIMEOUT_SECS,
         max_retries=0,
     )
 
@@ -131,11 +128,22 @@ def call_llm(
     ]
 
     client = _get_client()
-    estimated_tokens = len(prompt) // 4
+    estimated_tokens = _estimate_tokens(prompt)
+    over_budget = estimated_tokens > _PACE["budget"]
+    if over_budget:
+        logger.warning(
+            "[Cerebras] Estimated {} tokens exceeds TPM budget {}; attempting once without a retry storm",
+            estimated_tokens, _PACE["budget"],
+        )
 
     def _attempt() -> Any:
         _pace_before_call(estimated_tokens)
-        return client.chat.completions.create(model=api_model, messages=messages)
+        try:
+            return client.chat.completions.create(model=api_model, messages=messages)
+        except Exception:
+            # Count the attempt against the minute window even when the API rejects it.
+            _record_tokens(estimated_tokens)
+            raise
 
     t0 = time.time()
     response = utils.call_with_backoff(
@@ -143,6 +151,7 @@ def call_llm(
         label="Cerebras",
         model_name=api_model,
         retry_markers=RETRY_MARKERS,
+        max_retries=0 if over_budget else 5,
         log=logger,
         get_retry_wait_secs=_retry_after_secs,
     )

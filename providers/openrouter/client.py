@@ -11,9 +11,22 @@ add_file_logger("logs/llm_openrouter_calls.log", name_filter=__name__)
 
 load_dotenv()
 
-client = OpenAI(
-    base_url="https://openrouter.ai/api/v1", api_key=os.getenv("OPENROUTER_API_KEY")
-)
+RETRY_MARKERS = utils.SYNC_RETRY_MARKERS
+# Slow reasoning rows have taken many minutes; 600s matches the OpenAI SDK default.
+REQUEST_TIMEOUT_SECS = 600.0
+
+
+def _get_client() -> OpenAI:
+    """Create an OpenAI client pointed at OpenRouter with SDK retries disabled."""
+    return OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=os.getenv("OPENROUTER_API_KEY"),
+        timeout=REQUEST_TIMEOUT_SECS,
+        max_retries=0,
+    )
+
+
+client = _get_client()
 
 def _get_providers(model_name):
     # Special cases requiring a specific provider for consistency
@@ -68,7 +81,9 @@ def call_llm(model_name, prompt_template, extracted_text, max_ctx_tokens=None):
         ),
         label="OpenRouter",
         model_name=model_name,
+        retry_markers=RETRY_MARKERS,
         log=logger,
+        get_retry_wait_secs=utils.retry_after_secs,
     )
     elapsed_secs = round(time.time() - t0, 2)
     prompt_tokens, completion_tokens, usage_available = utils.read_usage(response)

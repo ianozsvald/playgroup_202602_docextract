@@ -37,3 +37,4 @@ media/log-scrolls/inputs/*
 .vscode/
 data/.dw*
 *.tmp
+.reports/

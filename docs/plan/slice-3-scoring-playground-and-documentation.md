@@ -66,6 +66,10 @@ Execution sequence: RED → GREEN → REFACTOR PROD → REFACTOR TESTS → VERIF
 
 ## After-Checks [GATE]
 - [ ] Code committed with `feat(slice-3): ...` message
+- [ ] Specification coverage: every GWT clause has ≥1 test (BDD/GWT-first, §2); essential error paths covered (90–100% of clauses)
+- [ ] Branch coverage: 100% target; tool configured with fail_under=100; exclusions documented (§12 — test-writing-craft-quality.mdc)
+- [ ] Mutation testing run if slice is feature-complete: survival budget met (§23)
+- [ ] Complexity evidence: policy is `reporting` until a repo-native tool is confirmed; tool/threshold `TBD — verify from existing quality tooling`; local report and reviewer-summary locations recorded; any CI PR update replaces a stable marker idempotently
 - [ ] `score.py` output verified
 - [ ] `which-models-extracted-playground.html` generated without errors
 - [ ] Documentation updated across README, CLAUDE.md, and .env.example

@@ -1,30 +1,22 @@
-# Handoff — 2026-10-31
+# Handoff — 2026-12-20
 
 ## Where We Are
-Enhanced flow planning complete for adding direct Google DeepMind Gemini support. All planning artifacts, invariants, decision ownership, and slice stubs (with GWT specs, executable oracles, and provider-learned constraints) are committed to `docs/plan/`.
+Google model sync is set up on `feat/google-model-sync`. The registry now has 32 keys. No Google extractions were run.
 
 ## What's Done
-- Planning: `interview_summary.md` generated and updated with provider constraints.
-- Invariants: `invariants.md` updated with the 8 provider-hardened ideas and constraints (safe naming, 429 backoff, context truncation, triple-backtick extraction, idempotency, telemetry, playground badges).
-- Slicing: 3 MoSCoW vertical slices updated with provider constraints in `docs/plan/`.
-- Decision Ownership: `DECISION-OWNERSHIP.md` and `DECISIONS.md` established.
-- Quality Gates: Planning Quality Lens passed (18/18 checks) and Executable Public Oracles appended.
-- Model Split: Configured with `harness-scout` embedding in `TRAIL.md`.
+- Added `providers/google/sync.py` (`--probe`, dry-run, `--write`).
+- Dry-run against the live Gemini API: 54 `generateContent` ids.
+- Wrote 18 extraction/chat stubs (Gemma instruct, Flash/Pro chat models, Gemini 4 siblings).
+- Skipped specialty ids (TTS, image/Nano Banana, Lyria, robotics, transcribe, computer-use, Antigravity, Deep Research, Omni, customtools).
+- Skipped API ids already mapped under another key (`gemini-3.1-pro-preview` stays `google-gemini-3.1-pro`).
+- Client and sync prefer `GOOGLE_API_KEY`, then `GEMINI_API_KEY`.
+- Docs and plan slice 4 updated.
 
 ## What's Next
-- Slice 1: `slice-1-gemini-api-client-and-registry.md` — 📋 PLANNED (ready for execution).
+- Confirm prices/tiers for the 18 stubs.
+- When ready, run selected Google models, then `python score.py` and `python playground.py`.
+- Do not run `--all-google` until stub prices are reviewed if cost accounting matters.
 
 ## Blockers / Open Questions
-- None. `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) in `.env` is ready for live API extractions.
-
-## Context for Next Session
-- Direct Google DeepMind models use `google-*` prefix (e.g. `google-gemini-4-argon`, `google-gemini-2.5-flash`).
-- Provider integration uses Google's OpenAI-compatible endpoint with the existing `openai` client.
-- Branch-per-slice protocol: `slice/1-gemini-api-client-and-registry`.
-
-## Retrospective
-Scenario: Small requirement | Session: 2026-10-31 | Steps: 5+
-- What took longer: none
-- Interview depth: sufficient (incorporated provider constraints across all slice stubs)
-- Improve future slices: none
-- Do differently next session: none
+- `GEMINI_API_KEY` in `.env` currently returns 401; `GOOGLE_API_KEY` works.
+- Stub prices are 0 until filled by hand.

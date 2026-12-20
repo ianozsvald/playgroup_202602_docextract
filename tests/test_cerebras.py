@@ -514,3 +514,32 @@ class TestCerebrasRateLimitRetryShould:
             openai_cls.call_args.kwargs.get("max_retries", 0) == 0
         # Behavioral check: a 429 followed by success returns the extracted content
         assert "1234567" in result["text"]
+
+    def test_given_estimate_over_tpm_budget_when_call_fails_then_no_retry_storm(self, monkeypatch) -> None:
+        """
+        Scenario: A request larger than the TPM budget is attempted once
+        Slice: rate-limit-robustness
+        Given a prompt whose estimated tokens exceed CEREBRAS_TPM_BUDGET
+        When the API returns 429
+        Then call_llm raises without sleeping through the 5-retry ladder
+        """
+        ### Given
+        import providers.cerebras.client as llm_cerebras
+
+        monkeypatch.setenv("CEREBRAS_API_KEY", "test-key")
+        monkeypatch.setitem(llm_cerebras._PACE, "budget", 100)
+        client = MagicMock()
+        client.chat.completions.create.side_effect = Exception(
+            "Error code: 429 - token_quota_exceeded"
+        )
+        sleeps: list[float] = []
+
+        ### When / Then
+        with patch.object(llm_cerebras, "_get_client", return_value=client), \
+             patch.object(llm_cerebras, "_pace_before_call"), \
+             patch("utils.time.sleep", lambda s: sleeps.append(s)):
+            with pytest.raises(Exception, match="429"):
+                llm_cerebras.call_llm("cerebras-gpt-oss-120b", "PROMPT " * 200, "doc text " * 200)
+
+        assert client.chat.completions.create.call_count == 1
+        assert sleeps == []

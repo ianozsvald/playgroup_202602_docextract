@@ -14,13 +14,17 @@ metadata:
 
 ## Orientation
 
-This project benchmarks 90+ LLM models across three backends against 11 UK charity
+This project benchmarks 90+ LLM models across seven backends against 11 UK charity
 financial PDFs. Each model extracts structured fields and is scored with F1/Precision/Recall.
 Results feed into an interactive HTML playground (`which-models-extracted-playground.html`).
 
-**Three backends, one orchestrator:**
+**Seven backends, one orchestrator:**
 - `dw-*` keys → Doubleword Batch API (async: submit → poll → download)
 - `v7-*` keys → V7 Go entity API (async: create entity per row, or Go Agent v2 with PDF upload)
+- `google-*` keys → Google DeepMind Gemini API (sync, per-row; `GOOGLE_API_KEY` or `GEMINI_API_KEY`)
+- `cerebras-*` keys → Cerebras Inference Cloud (sync, per-row)
+- `nebius-*` keys → Nebius Token Factory (sync, per-row)
+- `fireworks-*` keys → Fireworks AI (sync, per-row; `FIREWORKS_API_KEY` or `FIREWORK_API_KEY`)
 - Everything else → OpenRouter (sync, per-row)
 
 **Core pipeline:** `extractor.py` → `score.py` → `playground.py`
@@ -117,16 +121,24 @@ Route based on answer:
 
 ```
 1. Doubleword (dw-* models)
-2. OpenRouter (everything else)
+2. OpenRouter (unprefixed keys)
 3. V7 Go (v7-* models)
-4. All backends / not sure
+4. Google DeepMind (google-* models)
+5. Cerebras (cerebras-* models)
+6. Nebius (nebius-* models)
+7. Fireworks AI (fireworks-* models)
+8. All backends / not sure
 ```
 
 Route:
 - **1** → `python extractor.py --all-doubleword` (or specific model keys)
 - **2** → `python extractor.py --all-openrouter` (or specific model keys)
 - **3** → `python extractor.py --all-v7`
-- **4** → `python extractor.py` (runs all)
+- **4** → `python extractor.py --all-google` (includes unpriced Google stubs)
+- **5** → `python extractor.py --all-cerebras`
+- **6** → `python extractor.py --all-nebius`
+- **7** → `python extractor.py --all-fireworks` (includes unpriced Fireworks stubs)
+- **8** → `python extractor.py` (runs all)
 
 After routing, remind: runs are idempotent — existing TSVs are skipped.
 
@@ -177,14 +189,20 @@ Route:
 | Run all Doubleword models | `python extractor.py --all-doubleword` |
 | Run all OpenRouter models | `python extractor.py --all-openrouter` |
 | Run all V7 Go models | `python extractor.py --all-v7` |
+| Run all Google DeepMind models | `python extractor.py --all-google` |
+| Run all Cerebras models | `python extractor.py --all-cerebras` |
+| Run all Nebius models | `python extractor.py --all-nebius` |
+| Run all Fireworks models | `python extractor.py --all-fireworks` |
+| Refresh Google registry | `python -m providers.google.sync` (dry-run) / `--probe` / `--write` |
+| Refresh Fireworks registry | `python -m providers.fireworks.sync` (dry-run) / `--probe` / `--write`; stubs copy catalog `contextLength` or inference `context_length` when present, else `ctx` 262144. Keeps inference-list chat aliases missing from the serverless catalog; skips `supportsServerless=false` ids |
 | Run all backends | `python extractor.py` |
-| Retry failed rows (DW or V7) | `python extractor.py --retry-failed` |
+| Retry failed rows (all providers) | `python extractor.py --retry-failed` |
 | Leaderboard (all models) | `python score.py` |
 | Verbose diff for one model | `python score.py data/playgroup_dev_extracted__<provider>__<model>.tsv` |
 | Regenerate playground HTML | `python playground.py` **then** Playground Data Integrity Gate |
 | Audit playground numbers vs CSV/TSV | Playground Data Integrity Gate (below) + [playground-integrity.md](playground-integrity.md) |
-| Check DW API vs local diff | `python sync_doubleword_models.py --diff` |
-| List raw DW API models | `python sync_doubleword_models.py --probe-api` |
+| Check DW API vs local diff | `python -m providers.doubleword.sync --diff` |
+| List raw DW API models | `python -m providers.doubleword.sync --probe-api` |
 | Commit changes cleanly | `/clean-commit` |
 | Sync docs after changes | `/sync-docs` |
 | Push and refresh PR | `/update-pr` |
@@ -233,7 +251,7 @@ Full per-tab checklist and commands: **[playground-integrity.md](playground-inte
 | F1 / Precision / Recall / fields_found | `python score.py` (from expected + extracted TSVs) | Rankings table + bar chart; Provider Analysis avg/best F1 |
 | Exact-match accuracy, per-field correct/missing/wrong | `data/playgroup_dev_expected.tsv` + each `data/playgroup_dev_extracted__*.tsv` | Field Heatmap, Document Analysis, Errors, Deep Dive |
 | Time, cost, tokens, rows_with_values, per-field fill counts | `data/extraction_stats.csv` (primary) | Rankings time/cost cols; Provider Analysis; Evolution cost/speed |
-| Model tier / pricing / modality labels | `config_models_*.py` via `playground.py` meta | Filters, badges, Recommendations catalog |
+| Model tier / pricing / modality labels | `providers/*/models.py` via `playground.py` meta | Filters, badges, Recommendations catalog |
 
 ### Enforce — table ↔ visual sync (every tab) — audit **and correct**
 
@@ -364,7 +382,7 @@ Located near the top of the Key Findings section. Update:
 - Number of Doubleword TSVs / registry size
 
 ### 2 — Provider summary table
-One row per backend (OpenRouter / Doubleword / V7 Go). Columns to keep current:
+One row per **scored** backend from the `python score.py` Provider summary (OpenRouter / Doubleword / V7 Go / Google DeepMind / Cerebras / Nebius). Include Fireworks only after `data/playgroup_dev_extracted__fireworks__*.tsv` files exist. Columns to keep current:
 `all models` · `active` · `failed` · `avg F1` · `best F1 (model name)` · `fields extracted` · `avg time` · `avg cost`
 
 Derive from `python score.py` tail output. DW row is most likely to change.
@@ -381,7 +399,7 @@ Prose bullets below the tables — update counts and superlatives:
 
 ### 5 — Registry / tier counts
 In the Doubleword section: update total model count (e.g., `21 → 25`) and per-tier counts
-(budget / standard / premium) when new models are added to `config_models_doubleword.py`.
+(budget / standard / premium / ocr) when new models are added to `providers/doubleword/models.py`.
 
 ### 6 — Leaderboard sample (if present)
 Expanded leaderboard excerpt — extend or reorder if new models enter the top rows.
@@ -397,7 +415,7 @@ Every number in README Key Findings should trace directly to this output or `ext
 ## Doubleword-Specific Gotchas
 
 **Auto-sync is disabled** (`SKIP_DOUBLEWORD_SYNC=1` in `.env`). Do not remove this — it prevents
-the full pricing sync from overwriting manual identifier corrections in `config_models_doubleword.py`.
+the full pricing sync from overwriting manual identifier corrections in `providers/doubleword/models.py`.
 New models are auto-appended as stubs by `extractor.py` at startup.
 
 **Manual identifier corrections** — Doubleword docs identifiers often differ from what the Batch
@@ -424,6 +442,8 @@ Delete the entry to retry on next run.
 data/playgroup_dev_extracted__<provider>__<model-key-slashes-become-double-underscores>.tsv
 ```
 
+Fireworks writes `data/playgroup_dev_extracted__fireworks__<model>.tsv` (22-key registry).
+
 **Idempotent runs** — `extractor.py` skips any model whose TSV already exists.
 To re-run a model, delete its TSV first.
 
@@ -445,6 +465,10 @@ To re-run a model, delete its TSV first.
 | OpenRouter | `OPENROUTER_API_KEY` |
 | Doubleword | `DOUBLEWORD_API_KEY` |
 | V7 Go | `V7_GO_API_KEY` (or `V7_API_KEY`), `V7_GO_WORKSPACE_ID`, `V7_GO_AGENT_ID` |
+| Google DeepMind | `GOOGLE_API_KEY` (fallback `GEMINI_API_KEY` if unset) |
+| Cerebras | `CEREBRAS_API_KEY` |
+| Nebius | `NEBIUS_TOKEN_FACTORY_KEY` |
+| Fireworks AI | `FIREWORKS_API_KEY` (fallback `FIREWORK_API_KEY`); optional `FIREWORKS_ACCOUNT_ID` (fallback `FIREWORK_ACCOUNT_ID`) to also list that account's models |
 
 `SKIP_DOUBLEWORD_SYNC=1` must remain set. Full variable reference: **CLAUDE.md §Environment Variables**.
 
@@ -452,11 +476,25 @@ To re-run a model, delete its TSV first.
 
 ## Provider Gotchas
 
+### Sync providers (OpenRouter, Google, Cerebras, Nebius, Fireworks)
+
+- **Shared retry loop.** All five clients use `utils.call_with_backoff` with 429/503/timeout/connection
+  markers, honour `Retry-After` when present, and set SDK `max_retries=0` so waits are not doubled.
+- **Timeouts differ by provider.** OpenRouter/Google 600s, Nebius/Fireworks 300s, Cerebras 180s. Do not copy
+  the old 60s Cerebras timeout onto slower providers.
+- **TPM pacing is not universal.** Cerebras uses `CEREBRAS_TPM_BUDGET` (default 60 000). Nebius uses
+  `NEBIUS_TPM_BUDGET` (default 1 000 000; `0` disables). OpenRouter, Google, and Fireworks do not pace unless
+  live 429s show a hard local quota.
+- **`--retry-failed` re-calls error and blank TSV rows** and keeps filled rows. Use it after a run
+  completes, not in a tight loop. Doubleword and V7 still use failed-row manifests.
+
 ### Cerebras
 
-- **429 `token_quota_exceeded` is per-minute, not per-request.** `llm_cerebras.py` enforces a
-  rolling TPM budget (`CEREBRAS_TPM_BUDGET`, default 60 000). If rows still hit 429, the most
-  common cause is the budget being too close to the actual API cap. Lower it and re-run.
+- **429 `token_quota_exceeded` is per-minute, not per-request.** `providers/cerebras/client.py`
+  enforces a rolling TPM budget (`CEREBRAS_TPM_BUDGET`, default 60 000). If a single request's
+  estimated tokens exceed that budget, the client attempts it once and does not run the 5-retry
+  storm. If smaller rows still hit 429, the budget is too close to the actual API cap — lower it
+  and re-run.
 
 - **Use `--retry-failed` after a quota storm, not a tight loop.** Cerebras' `--retry-failed`
   re-calls only error and blank rows; rows that already have values are kept as-is. Run it once

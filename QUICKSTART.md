@@ -43,10 +43,23 @@ SKIP_DOUBLEWORD_SYNC=1
 
 # Optional — Google DeepMind (only if you run models from providers/google/models.py, e.g. google-gemini-4-argon)
 # Get key at: https://aistudio.google.com/app/apikey
-GEMINI_API_KEY=your-google-ai-studio-key
+GOOGLE_API_KEY=your-google-ai-studio-key
+# GEMINI_API_KEY is accepted as a fallback if GOOGLE_API_KEY is unset
 
-# Optional — Cerebras (only if you run models from providers/cerebras/models.py, e.g. cerebras-llama3.1-8b)
+# Optional — Cerebras (only if you run models from providers/cerebras/models.py, e.g. cerebras-gpt-oss-120b)
 CEREBRAS_API_KEY=your-cerebras-api-key
+
+# Optional — Nebius Token Factory (only if you run models from providers/nebius/models.py)
+NEBIUS_TOKEN_FACTORY_KEY=your-nebius-token-factory-key
+
+# Optional — Fireworks AI (only if you run models from providers/fireworks/models.py, e.g. fireworks-glm-5p3-flash)
+# Get key at: https://fireworks.ai
+# Set FIREWORKS_API_KEY (preferred) or FIREWORK_API_KEY (accepted alternate)
+FIREWORKS_API_KEY=your-fireworks-api-key
+# FIREWORK_API_KEY=your-fireworks-api-key
+# Optional: lists this account's own models during sync
+# FIREWORKS_ACCOUNT_ID=your-fireworks-account-id
+# FIREWORK_ACCOUNT_ID=your-fireworks-account-id
 
 # Optional — V7 Go (only if you run models from providers/v7/models.py, e.g. v7-go-agent-v2/claude-sonnet)
 V7_GO_API_KEY=your-v7-go-api-key
@@ -62,7 +75,7 @@ V7_GO_PDF_DIR=data
 # V7_GO_AUTO_ENSURE_PROPERTIES=1  # auto-create missing properties on the V7 agent
 ```
 
-The OpenRouter key is required for OpenRouter models. The Doubleword key is only needed for `DOUBLEWORD_MODELS` entries (e.g. `dw-qwen3.5-9b`). The V7 variables are only needed for `V7_MODELS` entries. `GEMINI_API_KEY` is only needed for `GOOGLE_MODELS` entries (e.g. `google-gemini-4-argon`). **Registry sizes (for mental model):** 39 OpenRouter models, 35 Doubleword extraction models (auto-sync **disabled** via `SKIP_DOUBLEWORD_SYNC=1` — model identifiers are manually corrected), 32 optional V7 keys, 4 Google DeepMind keys — see [README — Key Findings](README.md#key-findings) and [Auto-Sync Pricing](README.md#auto-sync-pricing). For V7 setup detail, read [README.md](README.md) — **V7 Go (optional backend)** — especially **File property for Go Agent v2** and **V7_GO_PARENT_ENTITY_ID** if you use `agent_template_json` or child projects. A compact V7-only checklist is in [docs/v7-go.md](docs/v7-go.md).
+The OpenRouter key is required for OpenRouter models. The Doubleword key is only needed for `DOUBLEWORD_MODELS` entries (e.g. `dw-qwen3.5-9b`). The V7 variables are only needed for `V7_MODELS` entries. `GOOGLE_API_KEY` (or `GEMINI_API_KEY` if `GOOGLE_API_KEY` is unset) is only needed for `GOOGLE_MODELS` entries (e.g. `google-gemini-4-argon`). `CEREBRAS_API_KEY` is only needed for `CEREBRAS_MODELS` entries. `NEBIUS_TOKEN_FACTORY_KEY` is only needed for `NEBIUS_MODELS` entries. `FIREWORKS_API_KEY` (or `FIREWORK_API_KEY`) is only needed for `FIREWORKS_MODELS` entries (e.g. `fireworks-glm-5p3-flash`). Refresh the Fireworks registry with `python -m providers.fireworks.sync` (dry-run), `python -m providers.fireworks.sync --probe` (live ids), or `--write`. Sync keeps serverless chat models plus inference-list aliases missing from that catalog, and skips ids that are not serverless. If Google calls return HTTP 401, set a current `GOOGLE_API_KEY`. Refresh the Google registry with `python -m providers.google.sync` (dry-run), `python -m providers.google.sync --probe` (live ids), or `--write`. **Registry sizes (for mental model):** 39 OpenRouter models, 44 Doubleword registry entries (auto-sync **disabled** via `SKIP_DOUBLEWORD_SYNC=1` — model identifiers are manually corrected), 32 optional V7 keys, 32 Google DeepMind keys (including unpriced extraction stubs), 2 Cerebras keys, 24 Nebius keys, and 22 Fireworks keys (including unpriced extraction stubs) — see [README — Key Findings](README.md#key-findings) and [Auto-Sync Pricing](README.md#auto-sync-pricing). For V7 setup detail, read [README.md](README.md) — **V7 Go (optional backend)** — especially **File property for Go Agent v2** and **V7_GO_PARENT_ENTITY_ID** if you use `agent_template_json` or child projects. A compact V7-only checklist is in [docs/v7-go.md](docs/v7-go.md).
 
 ---
 
@@ -115,10 +128,14 @@ Head to [README.md](README.md) for the full end-to-end workflow. The key command
 
 - **Pass a model name** → run that model only (e.g. `python extractor.py gemini-3.8-flash`)
 - **Pass multiple model names** → run each in turn (backend auto-detected per model)
-- **Pass no args** → run all models from every registry (OpenRouter, Doubleword, and V7 if any are defined); already-completed runs are skipped (idempotent)
+- **Pass no args** → run all models from every registry (OpenRouter, Doubleword, V7, Google, Cerebras, Nebius, and Fireworks); already-completed runs are skipped (idempotent). Pass `--retry-failed` to re-call only error/blank sync-provider rows.
 - **Use `--all-openrouter`** → run only OpenRouter models
-- **Use `--all-doubleword`** → run only Doubleword batch models (35 keys; auto-sync disabled — see [README — Auto-Sync Pricing](README.md#auto-sync-pricing))
+- **Use `--all-doubleword`** → run only Doubleword batch models (auto-sync disabled — see [README — Auto-Sync Pricing](README.md#auto-sync-pricing))
 - **Use `--all-v7`** → run only V7 Go models from `providers/v7/models.py` (32 keys; check with `python -c "from providers.v7.models import V7_MODELS; print(len(V7_MODELS))"`)
+- **Use `--all-google`** → run only Google DeepMind models (includes unpriced extraction stubs)
+- **Use `--all-cerebras`** → run only Cerebras models
+- **Use `--all-nebius`** → run only Nebius Token Factory models
+- **Use `--all-fireworks`** → run only Fireworks AI models (all 22 currently unpriced keys; outputs `data/playgroup_dev_extracted__fireworks__<model>.tsv`). Stubs copy catalog `contextLength` or inference `context_length` when present; otherwise `ctx` falls back to 262144.
 - **Use `--v7-agent-template PATH`** together with any run that includes V7 models (e.g. `--all-v7`) to override `agent_template_json` with a Go export JSON for that run; see [README.md](README.md) examples
 - **V7 summary doc** → [docs/v7-go.md](docs/v7-go.md)
 

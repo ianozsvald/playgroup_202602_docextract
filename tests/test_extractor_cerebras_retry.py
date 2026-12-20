@@ -74,3 +74,43 @@ class TestCerebrasTsvCounts:
         assert with_values == 2
         assert empty == 2
         assert field_counts == {"charity_number": 2, "address__post_town": 1}
+
+
+class TestSharedSyncRetryHelpers:
+    """Scenario: OpenRouter and Google reuse the same failed-row selection as Cerebras."""
+
+    def test_shared_helper_matches_cerebras_selection(self) -> None:
+        """
+        Scenario: shared helper selects the same retry rows
+        Slice: rate-limit-robustness
+        Given a TSV with a filled row, an error row, and a blank row
+        When _sync_failed_row_indices is called
+        Then it matches the Cerebras helper
+        """
+        ### Given
+        tsv_lines = ["charity_number=1", "error=429", ""]
+
+        ### When / Then
+        assert extractor._sync_failed_row_indices(tsv_lines) == extractor._cerebras_failed_row_indices(tsv_lines)
+
+    def test_retry_state_skips_when_every_row_has_values(self, tmp_path) -> None:
+        """
+        Scenario: retry-failed with a complete TSV is a no-op
+        Slice: rate-limit-robustness
+        Given an existing TSV whose rows all have values
+        When _sync_retry_state is called with retry_failed=True
+        Then the status is skipped
+        """
+        ### Given
+        out = tmp_path / "out.tsv"
+        out.write_text("charity_number=1\ncharity_number=2\n")
+
+        ### When
+        status, retry_rows, prior = extractor._sync_retry_state(
+            str(out), True, "Google", "google-gemini-4-argon"
+        )
+
+        ### Then
+        assert status == "skipped"
+        assert retry_rows is None
+        assert prior == ["charity_number=1", "charity_number=2"]

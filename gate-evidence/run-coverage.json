@@ -1,0 +1,14 @@
+{
+  "primitive": "run-coverage",
+  "slice_id": "slice-fireworks-provider",
+  "invocation_id": "6b053707-74d2-4da9-9ce3-67ecdbf84a7b",
+  "status": "skipped",
+  "timestamp": "2026-12-20T18:25:27Z",
+  "evidence": {
+    "coverage_pct": 50.88,
+    "threshold": 80.0,
+    "stack": "python",
+    "report_path": ".reports/coverage/coverage.json",
+    "note": "CLAUDE.md specifies no coverage threshold; measured 50.88% on working tree including uncommitted files"
+  }
+}

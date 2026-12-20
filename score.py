@@ -5,11 +5,12 @@ from difflib import SequenceMatcher
 
 from providers.cerebras.models import CEREBRAS_MODELS
 from providers.doubleword.models import DOUBLEWORD_MODELS
+from providers.fireworks.models import FIREWORKS_MODELS
 from providers.google.models import GOOGLE_MODELS
 from providers.nebius.models import NEBIUS_MODELS
 from providers.openrouter.models import OPENROUTER_MODELS
 from providers.v7.models import V7_MODELS
-from utils import get_logger
+from utils import alias_slash_model_keys, get_logger
 
 log = get_logger("score")
 
@@ -20,6 +21,7 @@ ALL_MODELS = {
     **GOOGLE_MODELS,
     **CEREBRAS_MODELS,
     **NEBIUS_MODELS,
+    **FIREWORKS_MODELS,
 }
 
 # Fields where exact match is required (no fuzzy scoring)
@@ -62,11 +64,34 @@ def _field_similarity(key, expected_val, predicted_val):
     return SequenceMatcher(None, _normalize(expected_val), _normalize(predicted_val)).ratio()
 
 
+def _alias_model_name(model_name):
+    """TSV / playground ids use `__` where registry and CSV keys use `/`."""
+    if not model_name:
+        return model_name
+    if "/" in model_name:
+        return model_name.replace("/", "__")
+    if "__" in model_name:
+        return model_name.replace("__", "/")
+    return model_name
+
+
+def _lookup_model_map(mapping, model_name):
+    """Return mapping[model_name], falling back to the `/` ↔ `__` alias."""
+    if model_name in mapping:
+        return mapping[model_name]
+    alias = _alias_model_name(model_name)
+    if alias and alias != model_name and alias in mapping:
+        return mapping[alias]
+    return {}
+
+
 def _model_cfg_for_tag(model_name):
     """Resolve config for leaderboard Mod column; TSV filenames use __ where registry uses /."""
     cfg = ALL_MODELS.get(model_name)
-    if cfg is None and model_name.startswith("v7-") and "__" in model_name:
-        cfg = ALL_MODELS.get(model_name.replace("__", "/", 1))
+    if cfg is None:
+        alias = _alias_model_name(model_name)
+        if alias != model_name:
+            cfg = ALL_MODELS.get(alias)
     return cfg
 
 
@@ -219,7 +244,7 @@ def _load_stats(stats_filename="data/extraction_stats.csv",
                         "estimated": True,
                     }
 
-    return stats
+    return alias_slash_model_keys(stats)
 
 
 def score_all_models(expected_filename, verbose=False):
@@ -239,7 +264,7 @@ def score_all_models(expected_filename, verbose=False):
         if verbose:
             log.info("--- [{}] {} [{}] ---", provider, model_name, _mod_tag(model_name))
         scores = score(expected_items, predicted_items, verbose=verbose)
-        model_stats = stats.get(model_name, {})
+        model_stats = _lookup_model_map(stats, model_name)
         results.append({
             "provider": provider,
             "model_name": model_name,
