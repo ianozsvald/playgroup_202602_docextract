@@ -4,13 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a **multi-model LLM benchmark** that extracts structured fields from UK charity financial PDFs. It compares dozens of models across six backends:
+This is a **multi-model LLM benchmark** that extracts structured fields from UK charity financial PDFs. It compares dozens of models across seven backends:
 - **OpenRouter** (39 models, sync)
 - **Doubleword Batch API** (44 registry entries, 22 confirmed-active as of 2026-12-17, async with checkpoints)
 - **V7 Go** (32 models, async entity API with checkpoints)
 - **Google DeepMind** (32 registry keys: 12 previously scored active, 2 deprecated, 18 unpriced extraction stubs; sync)
 - **Cerebras** (2 models, sync)
 - **Nebius Token Factory** (24 registry entries, sync)
+- **Fireworks AI** (1 starter key `fireworks-glm-5p3-flash` plus any sync stubs; sync)
 
 The benchmark scores each model using F1/Precision/Recall and generates an interactive HTML playground for analysis.
 
@@ -50,6 +51,9 @@ python extractor.py --all-openrouter
 python extractor.py --all-doubleword
 python extractor.py --all-v7
 python extractor.py --all-google   # includes 18 unpriced extraction stubs
+python extractor.py --all-cerebras
+python extractor.py --all-nebius
+python extractor.py --all-fireworks
 
 # Retry failed rows from previous run (DW/V7 resubmit; OpenRouter/Google/Cerebras/Nebius/Fireworks re-call error/blank rows only)
 python extractor.py --retry-failed
@@ -120,18 +124,24 @@ python -m providers.google.sync
 python -m providers.google.sync --probe
 # Append stubs for new *extraction* models (chat/instruct only; never removes entries)
 python -m providers.google.sync --write
+
+# Fireworks AI: dry-run / probe / append extraction stubs (never removes entries)
+python -m providers.fireworks.sync
+python -m providers.fireworks.sync --probe
+python -m providers.fireworks.sync --write
 ```
 
 ## Architecture
 
 ### Backend Auto-Detection
 
-`extractor.py` merges six model registries and auto-detects the backend:
+`extractor.py` merges seven model registries and auto-detects the backend:
 - `dw-*` keys → Doubleword Batch API (`providers/doubleword/client.py`)
 - `v7-*` keys → V7 Go entity API (`providers/v7/client.py`)
 - `google-*` keys → Google DeepMind Gemini API (`providers/google/client.py`)
 - `cerebras-*` keys → Cerebras Inference Cloud, OpenAI-compatible (`providers/cerebras/client.py`)
 - `nebius-*` keys → Nebius Token Factory, OpenAI-compatible (`providers/nebius/client.py`)
+- `fireworks-*` keys → Fireworks AI, OpenAI-compatible (`providers/fireworks/client.py`)
 - Everything else → OpenRouter (`providers/openrouter/client.py`)
 
 All backends share a common interface in `extractor.py` but have different execution patterns:
@@ -141,6 +151,7 @@ All backends share a common interface in `extractor.py` but have different execu
 - **Google**: Synchronous per-row requests via the OpenAI-compatible Gemini endpoint; requires `GOOGLE_API_KEY` (or `GEMINI_API_KEY` if `GOOGLE_API_KEY` is unset)
 - **Cerebras**: Synchronous per-row requests via OpenAI-compatible API; requires `CEREBRAS_API_KEY`
 - **Nebius**: Synchronous per-row requests via OpenAI-compatible API; requires `NEBIUS_TOKEN_FACTORY_KEY`
+- **Fireworks**: Synchronous per-row requests via OpenAI-compatible API at `https://api.fireworks.ai/inference/v1`; requires `FIREWORKS_API_KEY` (or `FIREWORK_API_KEY` if `FIREWORKS_API_KEY` is unset)
 
 ### Model Registries
 
@@ -152,6 +163,7 @@ All backends share a common interface in `extractor.py` but have different execu
 | `providers/google/models.py` | Google DeepMind | ⚠️ Manual trigger (`python -m providers.google.sync --write` appends extraction stubs; never removes) | 32 (12 previously scored active + 2 deprecated + 18 unpriced extraction stubs) |
 | `providers/cerebras/models.py` | Cerebras | ⚠️ Manual trigger (`python -m providers.cerebras.sync --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
 | `providers/nebius/models.py` | Nebius Token Factory | ⚠️ Manual trigger (`python -m providers.nebius.sync --write` appends stubs; never removes) | 24 (all stubs; prices 0 until set manually) |
+| `providers/fireworks/models.py` | Fireworks AI | ⚠️ Manual trigger (`python -m providers.fireworks.sync --write` appends stubs; never removes) | 1 starter key (`fireworks-glm-5p3-flash`) plus any sync stubs |
 
 **Doubleword sync — two independent mechanisms:**
 - **New-model detection** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `providers/doubleword/models.py` is auto-appended as a stub (`auto_added: True`, price `0.00`, tier `standard`). Review price/tier/ctx after the run.
@@ -265,6 +277,9 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/nebius/client.py` | Nebius Token Factory client (sync per-row, OpenAI-compatible at `https://api.studio.nebius.ai/v1`); requires `NEBIUS_TOKEN_FACTORY_KEY`. Registry key prefix `nebius-{org}/{model}`; filenames use `__` for `/`. |
 | `providers/nebius/models.py` | Nebius model registry, `nebius-{org}/{model}` keys. 24 models, all stubs with price 0/tier unknown until set manually. |
 | `providers/nebius/sync.py` | `--probe` lists live Nebius model ids from `/v1/models`; `--write` appends stubs for new ids (never removes entries) |
+| `providers/fireworks/client.py` | Fireworks AI client (sync per-row, OpenAI-compatible at `https://api.fireworks.ai/inference/v1`); requires `FIREWORKS_API_KEY` (`FIREWORK_API_KEY` fallback). Registry keys are `fireworks-<slug>`; the API id is `accounts/fireworks/models/<slug>`. |
+| `providers/fireworks/models.py` | Fireworks model registry, `fireworks-*` keys. Starter entry `fireworks-glm-5p3-flash`; new stubs from sync start at price 0 / tier unknown until confirmed. |
+| `providers/fireworks/sync.py` | `--probe` lists live Fireworks model ids; `--write` appends stubs for new chat/instruct ids (never removes entries). Reads the public serverless catalog at `accounts/fireworks`; optional `FIREWORKS_ACCOUNT_ID` also lists that account's models. |
 | `score.py` | F1/Precision/Recall scorer with field-level similarity. No args → leaderboard; pass filename → verbose diff |
 | `playground.py` | Generates `which-models-extracted-playground.html` from `data/`. Paired table/chart views per tab; F1 + exact-match dual scoring. After regenerate, agents must run `/docextract-workflow` Playground Data Integrity Gate. |
 | `.claude/skills/docextract-workflow/` | Project workflow skill (`/docextract-workflow`): stage detection, cadence, and playground integrity checklist (`playground-integrity.md`). |
@@ -320,6 +335,16 @@ NEBIUS_TOKEN_FACTORY_KEY=your-nebius-token-factory-key
 NEBIUS_TPM_BUDGET=1000000  # per-minute token budget; default 1 000 000 (conservative safety guard)
 ```
 
+### Required for Fireworks AI
+```bash
+FIREWORKS_API_KEY=your-fireworks-api-key  # FIREWORK_API_KEY is accepted as a fallback
+```
+
+### Optional Fireworks overrides
+```bash
+FIREWORKS_ACCOUNT_ID=your-fireworks-account-id  # optional: also list this account's own models; FIREWORK_ACCOUNT_ID is accepted as a fallback
+```
+
 ### Optional V7 Go overrides
 ```bash
 V7_GO_BASE_URL=https://go.v7labs.com  # default; avoid api.go.v7labs.com (DNS issues)
@@ -343,7 +368,7 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Rate limits inflate time**: retry waits after HTTP 429 / token-quota errors happen inside the timed call, so a model's `total_elapsed_secs` and avg time include them. The playground flags these models ("rate-limited ×N", "incl. rate-limit waits") from `extraction_call_log.csv`; compare latency only for models without that flag.
 - **Sync retry policy**: OpenRouter, Google, Cerebras, Nebius, and Fireworks share `call_with_backoff` (429/503/timeout/connection), honour `Retry-After`, and disable SDK retries (`max_retries=0`). Timeouts are 600s (OpenRouter/Google), 300s (Nebius/Fireworks), and 180s (Cerebras). TPM pacing stays on Cerebras and Nebius only. After a partial failure, `--retry-failed` re-calls error/blank rows and keeps filled rows.
 - **Cerebras TPM ceiling — large docs permanently fail**: `cerebras-gpt-oss-120b` rows 5, 8, 10 (PDFs with ~93k, ~122k, ~251k prompt tokens) exceeded the Cerebras developer-tier 60k TPM cap and cannot be recovered without an upgraded plan. The model therefore scores on 8/11 documents (F1=0.73). This is a provider-tier constraint, not a code bug.
-- **Runs are idempotent**: `extractor.py` skips models whose output files already exist under `data/`
+- **Runs are idempotent**: `extractor.py` skips models whose output files already exist under `data/`. Pass `--retry-failed` to re-call only error/blank sync-provider rows while keeping filled rows.
 - **Graceful shutdown**: Ctrl-C during Doubleword or V7 polling preserves checkpoints and resumes on next run
 - **All providers scored together**: `score.py` and `playground.py` automatically include any `data/playgroup_dev_extracted__*.tsv` files regardless of backend
 - **Playground integrity**: After `python playground.py`, numbers in every tab must match `score.py` / `extraction_stats.csv` / TSVs, and tables must stay in sync with charts — enforce via `/docextract-workflow` (do not hand-edit the HTML)

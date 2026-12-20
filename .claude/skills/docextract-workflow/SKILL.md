@@ -14,16 +14,17 @@ metadata:
 
 ## Orientation
 
-This project benchmarks 90+ LLM models across six backends against 11 UK charity
+This project benchmarks 90+ LLM models across seven backends against 11 UK charity
 financial PDFs. Each model extracts structured fields and is scored with F1/Precision/Recall.
 Results feed into an interactive HTML playground (`which-models-extracted-playground.html`).
 
-**Six backends, one orchestrator:**
+**Seven backends, one orchestrator:**
 - `dw-*` keys → Doubleword Batch API (async: submit → poll → download)
 - `v7-*` keys → V7 Go entity API (async: create entity per row, or Go Agent v2 with PDF upload)
 - `google-*` keys → Google DeepMind Gemini API (sync, per-row; `GOOGLE_API_KEY` or `GEMINI_API_KEY`)
 - `cerebras-*` keys → Cerebras Inference Cloud (sync, per-row)
 - `nebius-*` keys → Nebius Token Factory (sync, per-row)
+- `fireworks-*` keys → Fireworks AI (sync, per-row; `FIREWORKS_API_KEY` or `FIREWORK_API_KEY`)
 - Everything else → OpenRouter (sync, per-row)
 
 **Core pipeline:** `extractor.py` → `score.py` → `playground.py`
@@ -125,7 +126,8 @@ Route based on answer:
 4. Google DeepMind (google-* models)
 5. Cerebras (cerebras-* models)
 6. Nebius (nebius-* models)
-7. All backends / not sure
+7. Fireworks AI (fireworks-* models)
+8. All backends / not sure
 ```
 
 Route:
@@ -135,7 +137,8 @@ Route:
 - **4** → `python extractor.py --all-google` (includes unpriced Google stubs)
 - **5** → `python extractor.py --all-cerebras`
 - **6** → `python extractor.py --all-nebius`
-- **7** → `python extractor.py` (runs all)
+- **7** → `python extractor.py --all-fireworks`
+- **8** → `python extractor.py` (runs all)
 
 After routing, remind: runs are idempotent — existing TSVs are skipped.
 
@@ -189,7 +192,9 @@ Route:
 | Run all Google DeepMind models | `python extractor.py --all-google` |
 | Run all Cerebras models | `python extractor.py --all-cerebras` |
 | Run all Nebius models | `python extractor.py --all-nebius` |
+| Run all Fireworks models | `python extractor.py --all-fireworks` |
 | Refresh Google registry | `python -m providers.google.sync` (dry-run) / `--write` |
+| Refresh Fireworks registry | `python -m providers.fireworks.sync` (dry-run) / `--write` |
 | Run all backends | `python extractor.py` |
 | Retry failed rows (all providers) | `python extractor.py --retry-failed` |
 | Leaderboard (all models) | `python score.py` |
@@ -246,7 +251,7 @@ Full per-tab checklist and commands: **[playground-integrity.md](playground-inte
 | F1 / Precision / Recall / fields_found | `python score.py` (from expected + extracted TSVs) | Rankings table + bar chart; Provider Analysis avg/best F1 |
 | Exact-match accuracy, per-field correct/missing/wrong | `data/playgroup_dev_expected.tsv` + each `data/playgroup_dev_extracted__*.tsv` | Field Heatmap, Document Analysis, Errors, Deep Dive |
 | Time, cost, tokens, rows_with_values, per-field fill counts | `data/extraction_stats.csv` (primary) | Rankings time/cost cols; Provider Analysis; Evolution cost/speed |
-| Model tier / pricing / modality labels | `config_models_*.py` via `playground.py` meta | Filters, badges, Recommendations catalog |
+| Model tier / pricing / modality labels | `providers/*/models.py` via `playground.py` meta | Filters, badges, Recommendations catalog |
 
 ### Enforce — table ↔ visual sync (every tab) — audit **and correct**
 
@@ -461,6 +466,7 @@ To re-run a model, delete its TSV first.
 | Google DeepMind | `GOOGLE_API_KEY` (fallback `GEMINI_API_KEY` if unset) |
 | Cerebras | `CEREBRAS_API_KEY` |
 | Nebius | `NEBIUS_TOKEN_FACTORY_KEY` |
+| Fireworks AI | `FIREWORKS_API_KEY` (fallback `FIREWORK_API_KEY`); optional `FIREWORKS_ACCOUNT_ID` to also list that account's models |
 
 `SKIP_DOUBLEWORD_SYNC=1` must remain set. Full variable reference: **CLAUDE.md §Environment Variables**.
 

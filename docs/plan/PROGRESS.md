@@ -41,4 +41,6 @@ Do not edit manually — skills append rows automatically.
 | 2026-10-31 | slice/2-extractor-google-backend-integration | tdd+implement | 2 | DONE | 6 new unit tests (6/6 pass); _run_google, --all-google, google backend auto-detect; 15/15 total tests pass |
 | 2026-12-20 | feat/google-model-sync | setup | 4 | DONE | Added Google sync; wrote 18 extraction stubs; skipped specialty ids; no extractions run |
 | 2026-12-20 | feat/google-model-sync | sync-docs | 4 | APPLIED | Synced README/CLAUDE/QUICKSTART/workflow skill for Google sync, 32-key registry, and GOOGLE_API_KEY preference |
+| 2026-12-20 | slice/fireworks-provider | sync-docs | 4 | APPLIED | Closed Fireworks/Google doc drift: registry counts, provider sets, key fallbacks, Fireworks section; Key Findings OpenRouter avg time now 684.6 from score.py |
+| 2026-12-20 | slice/fireworks-provider | sync-docs | 4 | APPLIED | Synced remaining README/CLAUDE/QUICKSTART/workflow/invariants drift for shared sync retry, Fireworks backend, and `--all-fireworks` |
 
