@@ -23,13 +23,15 @@ add_file_logger("logs/llm_google_calls.log", name_filter=__name__)
 load_dotenv()
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-# Google signals quota limits as 429 / RESOURCE_EXHAUSTED and overload as 503.
-RETRY_MARKERS = ("429", "resourceexhausted", "resource_exhausted", "503")
+RETRY_MARKERS = utils.SYNC_RETRY_MARKERS
+# Thinking-level rows have taken up to ~253s; 600s matches the OpenAI SDK default.
+REQUEST_TIMEOUT_SECS = 600.0
 
 
 def _get_api_key() -> str:
-    """Retrieve Google Gemini API key from environment, checking GEMINI_API_KEY then GOOGLE_API_KEY."""
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    """Retrieve Google Gemini API key from environment, checking GOOGLE_API_KEY then GEMINI_API_KEY."""
+    # Prefer GOOGLE_API_KEY: a stale GEMINI_API_KEY can 401 while GOOGLE_API_KEY still works.
+    api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise ValueError(
             "GEMINI_API_KEY or GOOGLE_API_KEY must be set in your environment or .env file "
@@ -40,7 +42,12 @@ def _get_api_key() -> str:
 
 def _get_client() -> OpenAI:
     """Create or return OpenAI client configured for Google Gemini endpoint."""
-    return OpenAI(base_url=BASE_URL, api_key=_get_api_key())
+    return OpenAI(
+        base_url=BASE_URL,
+        api_key=_get_api_key(),
+        timeout=REQUEST_TIMEOUT_SECS,
+        max_retries=0,
+    )
 
 
 def _resolve_api_model(model_name: str) -> str:
@@ -101,6 +108,7 @@ def call_llm(
         model_name=api_model,
         retry_markers=RETRY_MARKERS,
         log=logger,
+        get_retry_wait_secs=utils.retry_after_secs,
     )
     elapsed_secs = round(time.time() - t0, 2)
     prompt_tokens, completion_tokens, usage_available = utils.read_usage(response)

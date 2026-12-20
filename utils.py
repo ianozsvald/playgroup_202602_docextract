@@ -45,7 +45,21 @@ def sanitize_error_message(msg):
     return msg
 
 
-# ── Shared helpers for sync chat-completion clients (OpenRouter, Google) ──
+# ── Shared helpers for sync chat-completion clients ──
+# OpenRouter, Google, Cerebras, and Nebius all use these primitives.
+
+# Markers matched against lower-cased exception text. 400/404 stay non-retryable.
+SYNC_RETRY_MARKERS = (
+    "429",
+    "503",
+    "rate limit",
+    "resourceexhausted",
+    "resource_exhausted",
+    "timed out",
+    "timeout",
+    "connection error",
+    "connection reset",
+)
 
 def truncate_to_ctx(text: str, prompt_template: str, max_ctx_tokens: int | None,
                     model_name: str, log=logger) -> str:
@@ -60,20 +74,37 @@ def truncate_to_ctx(text: str, prompt_template: str, max_ctx_tokens: int | None,
     return text
 
 
+def retry_after_secs(exc: Exception) -> int | None:
+    """Return the Retry-After header value in seconds, or None if absent/unusable."""
+    response = getattr(exc, "response", None)
+    if response is None:
+        return None
+    headers = getattr(response, "headers", None) or {}
+    for key in ("retry-after", "Retry-After"):
+        val = headers.get(key) if hasattr(headers, "get") else None
+        if val is None:
+            continue
+        try:
+            return int(val)
+        except (ValueError, TypeError):
+            pass
+    return None
+
+
 def call_with_backoff(call, label: str, model_name: str,
-                      retry_markers: tuple[str, ...] = ("429",),
+                      retry_markers: tuple[str, ...] = SYNC_RETRY_MARKERS,
                       max_retries: int = 5, log=logger,
                       get_retry_wait_secs=None):
-    """Run call() and retry on rate limits with 10s, 20s, 40s, 80s, 160s waits.
+    """Run call() and retry on transient errors with 10s, 20s, 40s, 80s, 160s waits.
 
     An exception is retried when its lower-cased text contains any of retry_markers.
     A JSONDecodeError (garbled body) is retried at once without waiting.
     Any other error is re-raised. Raises RuntimeError if every attempt fails.
 
-    get_retry_wait_secs: optional callable(exc) -> int|None. When provided and it
-    returns a non-None value, that overrides the default exponential wait (useful
-    for honouring Retry-After headers on 429 responses).
+    get_retry_wait_secs: optional callable(exc) -> int|None. Defaults to
+    retry_after_secs so a 429 Retry-After header overrides the exponential wait.
     """
+    wait_fn = retry_after_secs if get_retry_wait_secs is None else get_retry_wait_secs
     for attempt in range(max_retries + 1):
         try:
             return call()
@@ -82,9 +113,9 @@ def call_with_backoff(call, label: str, model_name: str,
         except Exception as e:
             error_str = str(e).lower()
             if any(m in error_str for m in retry_markers) and attempt < max_retries:
-                custom = get_retry_wait_secs(e) if get_retry_wait_secs else None
+                custom = wait_fn(e) if wait_fn else None
                 wait = custom if custom is not None else 2 ** attempt * 10
-                log.warning("[{}] Rate limited for {}, waiting {}s before retry {}/{}: {}",
+                log.warning("[{}] Transient error for {}, waiting {}s before retry {}/{}: {}",
                             label, model_name, wait, attempt + 1, max_retries, e)
                 time.sleep(wait)
             else:

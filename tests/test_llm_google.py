@@ -236,6 +236,64 @@ class TestLlmGoogleShould:
             assert mock_sleep.call_args[0][0] == 10
             assert "999" in result["text"]
 
+    def test_given_429_with_retry_after_when_calling_llm_then_header_wait_used(self) -> None:
+        """
+        Scenario: Google honours Retry-After on 429
+        Slice: rate-limit-robustness
+        Given a 429 whose Retry-After header is 22
+        When call_llm retries
+        Then it sleeps 22 seconds rather than the default 10
+        """
+        ### Given
+        from types import SimpleNamespace
+        import providers.google.client as llm_google
+
+        mock_choice = MagicMock()
+        mock_choice.message.content = '{"charity_number": "999"}'
+        mock_success = MagicMock()
+        mock_success.choices = [mock_choice]
+        mock_success.usage.prompt_tokens = 50
+        mock_success.usage.completion_tokens = 10
+        limited = Exception("Error code: 429 - ResourceExhausted: Rate limit reached")
+        limited.response = SimpleNamespace(headers={"retry-after": "22"})
+
+        ### When
+        with patch.object(llm_google, "_get_client") as mock_get_client, \
+             patch("time.sleep") as mock_sleep:
+            mock_client = MagicMock()
+            mock_client.chat.completions.create.side_effect = [limited, mock_success]
+            mock_get_client.return_value = mock_client
+
+            result = llm_google.call_llm(
+                model_name="google-gemini-4-argon",
+                prompt_template="Extract: ",
+                extracted_text="Some text",
+            )
+
+        ### Then
+        mock_sleep.assert_called_once_with(22)
+        assert "999" in result["text"]
+
+    def test_given_valid_api_key_when_creating_client_then_sdk_retries_disabled(self) -> None:
+        """
+        Scenario: Google SDK retries are off so our backoff is the only loop
+        Slice: rate-limit-robustness
+        Given a Google API key
+        When _get_client is called
+        Then max_retries is 0 and timeout is 600 seconds
+        """
+        ### Given
+        import providers.google.client as llm_google
+
+        ### When
+        with patch.dict("os.environ", {"GOOGLE_API_KEY": "test-key-123"}, clear=False), \
+             patch.object(llm_google, "OpenAI") as openai_cls:
+            llm_google._get_client()
+
+        ### Then
+        assert openai_cls.call_args.kwargs["max_retries"] == 0
+        assert openai_cls.call_args.kwargs["timeout"] == 600.0
+
     def test_given_missing_api_key_when_calling_llm_then_raises_runtime_error(self) -> None:
         """
         Scenario: Missing API key validation
@@ -280,7 +338,7 @@ class TestLlmGoogleShould:
         import providers.google.client as llm_google
 
         ### When
-        with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key-123"}):
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key-123", "GOOGLE_API_KEY": ""}, clear=False):
             client = llm_google._get_client()
 
             ### Then

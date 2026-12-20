@@ -1,9 +1,9 @@
 """Nebius Token Factory API client.
 
 Direct caller for Nebius models via the OpenAI-compatible endpoint at
-https://api.studio.nebius.ai/v1. Mirrors llm_cerebras.py: exponential backoff on
-rate limits, context truncation, triple-backtick JSON parsing, and dedicated call
-logging.
+https://api.studio.nebius.ai/v1. Shares utils.call_with_backoff, Retry-After, and
+the rolling TPM pacer with the other sync clients. Context truncation, triple-backtick
+JSON parsing, and dedicated call logging match the Cerebras client.
 
 Requires NEBIUS_TOKEN_FACTORY_KEY in the environment or .env.
 """
@@ -26,8 +26,10 @@ add_file_logger("logs/llm_nebius_calls.log", name_filter=__name__)
 load_dotenv()
 
 BASE_URL = "https://api.studio.nebius.ai/v1"
-# Nebius is OpenAI-compatible; 429 and 503 signal quota/overload, same as Cerebras.
-RETRY_MARKERS = ("429", "503", "connection error")
+RETRY_MARKERS = utils.SYNC_RETRY_MARKERS
+# Stored Nebius rows timed out at 60s; 300s covers slower models and large PDFs.
+REQUEST_TIMEOUT_SECS = 300.0
+COMPLETION_TOKEN_CUSHION = 2000
 
 # Nebius rate limits are undocumented on the developer tier. A permissive 1M-TPM
 # default guard prevents quota storms while adding negligible overhead. Set
@@ -63,18 +65,7 @@ def _record_tokens(actual_tokens: int) -> None:
 
 def _retry_after_secs(exc: Exception) -> int | None:
     """Return the Retry-After header value (seconds) from a 429 exception, or None."""
-    response = getattr(exc, "response", None)
-    if response is None:
-        return None
-    headers = getattr(response, "headers", None) or {}
-    for key in ("retry-after", "Retry-After"):
-        val = headers.get(key)
-        if val is not None:
-            try:
-                return int(val)
-            except (ValueError, TypeError):
-                pass
-    return None
+    return utils.retry_after_secs(exc)
 
 
 def _get_api_key() -> str:
@@ -93,7 +84,7 @@ def _get_client() -> OpenAI:
     return OpenAI(
         base_url=BASE_URL,
         api_key=_get_api_key(),
-        timeout=60.0,
+        timeout=REQUEST_TIMEOUT_SECS,
         max_retries=0,
     )
 
@@ -142,7 +133,7 @@ def call_llm(
     ]
 
     client = _get_client()
-    estimated_tokens = len(prompt) // 4
+    estimated_tokens = len(prompt) // 4 + COMPLETION_TOKEN_CUSHION
 
     def _attempt() -> Any:
         _pace_before_call(estimated_tokens)
