@@ -11,7 +11,7 @@ This is a **multi-model LLM benchmark** that extracts structured fields from UK 
 - **Google DeepMind** (32 registry keys: 12 previously scored active, 2 deprecated, 18 unpriced extraction stubs; sync)
 - **Cerebras** (2 models, sync)
 - **Nebius Token Factory** (24 registry entries, sync)
-- **Fireworks AI** (21 registry keys, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 20 live-sync stubs; sync)
+- **Fireworks AI** (22 registry keys, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 21 live-sync stubs; sync)
 
 The benchmark scores each model using F1/Precision/Recall and generates an interactive HTML playground for analysis.
 
@@ -53,7 +53,7 @@ python extractor.py --all-v7
 python extractor.py --all-google   # includes 18 unpriced extraction stubs
 python extractor.py --all-cerebras
 python extractor.py --all-nebius
-python extractor.py --all-fireworks   # includes all 21 currently unpriced Fireworks keys
+python extractor.py --all-fireworks   # includes all 22 currently unpriced Fireworks keys
 
 # Retry failed rows from previous run (DW/V7 resubmit; OpenRouter/Google/Cerebras/Nebius/Fireworks re-call error/blank rows only)
 python extractor.py --retry-failed
@@ -163,7 +163,7 @@ All backends share a common interface in `extractor.py` but have different execu
 | `providers/google/models.py` | Google DeepMind | ⚠️ Manual trigger (`python -m providers.google.sync --write` appends extraction stubs; never removes) | 32 (12 previously scored active + 2 deprecated + 18 unpriced extraction stubs) |
 | `providers/cerebras/models.py` | Cerebras | ⚠️ Manual trigger (`python -m providers.cerebras.sync --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
 | `providers/nebius/models.py` | Nebius Token Factory | ⚠️ Manual trigger (`python -m providers.nebius.sync --write` appends stubs; never removes) | 24 (all stubs; prices 0 until set manually) |
-| `providers/fireworks/models.py` | Fireworks AI | ⚠️ Manual trigger (`python -m providers.fireworks.sync --write` appends stubs; never removes) | 21 (all currently unpriced: starter `fireworks-glm-5p3-flash` + 20 live-sync stubs) |
+| `providers/fireworks/models.py` | Fireworks AI | ⚠️ Manual trigger (`python -m providers.fireworks.sync --write` appends stubs; never removes) | 22 (all currently unpriced: starter `fireworks-glm-5p3-flash` + 21 live-sync stubs) |
 
 **Doubleword sync — two independent mechanisms:**
 - **New-model detection** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `providers/doubleword/models.py` is auto-appended as a stub (`auto_added: True`, price `0.00`, tier `standard`). Review price/tier/ctx after the run.
@@ -280,8 +280,8 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/nebius/models.py` | Nebius model registry, `nebius-{org}/{model}` keys. 24 models, all stubs with price 0/tier unknown until set manually. |
 | `providers/nebius/sync.py` | `--probe` lists live Nebius model ids from `/v1/models`; `--write` appends stubs for new ids (never removes entries) |
 | `providers/fireworks/client.py` | Fireworks AI client (sync per-row, OpenAI-compatible at `https://api.fireworks.ai/inference/v1`); requires `FIREWORKS_API_KEY` (`FIREWORK_API_KEY` fallback). Registry keys are `fireworks-<slug>`; the API id is `accounts/fireworks/models/<slug>`. Output files: `data/playgroup_dev_extracted__fireworks__<model>.tsv`. |
-| `providers/fireworks/models.py` | Fireworks model registry, `fireworks-*` keys. 21 entries, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 20 live-sync stubs. |
-| `providers/fireworks/sync.py` | `--probe` lists live Fireworks model ids; `--write` appends stubs for new chat/instruct ids (never removes entries). Reads the public serverless catalog at `accounts/fireworks`; optional `FIREWORKS_ACCOUNT_ID` (`FIREWORK_ACCOUNT_ID` fallback) also lists that account's models. If the management list is empty, sync falls back to `GET https://api.fireworks.ai/inference/v1/models`. Missing catalog `contextLength` falls back to `ctx` 262144. Confirm prices at https://fireworks.ai/models. |
+| `providers/fireworks/models.py` | Fireworks model registry, `fireworks-*` keys. 22 entries, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 21 live-sync stubs. |
+| `providers/fireworks/sync.py` | `--probe` lists live Fireworks model ids; `--write` appends stubs for new chat/instruct ids (never removes entries). Reads the public serverless catalog at `accounts/fireworks`; optional `FIREWORKS_ACCOUNT_ID` (`FIREWORK_ACCOUNT_ID` fallback) also lists that account's models. Also keeps inference-list chat aliases missing from the management catalog. Catalog ids with `supportsServerless=false` are skipped because they 404 without a dedicated deployment. If the management list is empty, sync falls back to `GET https://api.fireworks.ai/inference/v1/models`. Stubs copy catalog `contextLength` or inference `context_length` when present; otherwise `ctx` falls back to 262144. Confirm prices at https://fireworks.ai/models. |
 | `score.py` | F1/Precision/Recall scorer with field-level similarity. No args → leaderboard; pass filename → verbose diff |
 | `playground.py` | Generates `which-models-extracted-playground.html` from `data/`. Paired table/chart views per tab; F1 + exact-match dual scoring. After regenerate, agents must run `/docextract-workflow` Playground Data Integrity Gate. |
 | `.claude/skills/docextract-workflow/` | Project workflow skill (`/docextract-workflow`): stage detection, cadence, and playground integrity checklist (`playground-integrity.md`). |
@@ -386,4 +386,4 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Hardest fields** (even top models struggle): `income_annually_in_british_pounds`, `spending_annually_in_british_pounds`
 - **Google key preference**: client and sync read `GOOGLE_API_KEY` first, then `GEMINI_API_KEY`. A stale fallback key can 401 while a current `GOOGLE_API_KEY` still works.
 - **Google stubs**: `--all-google` and default `python extractor.py` include the 18 unpriced extraction stubs. Fill prices/tiers before treating those runs as costed.
-- **Fireworks stubs**: `--all-fireworks` and default `python extractor.py` include all 21 currently unpriced Fireworks keys. Fill prices/tiers before treating those runs as costed. Missing catalog `contextLength` falls back to `ctx` 262144.
+- **Fireworks stubs**: `--all-fireworks` and default `python extractor.py` include all 22 currently unpriced Fireworks keys. Fill prices/tiers before treating those runs as costed. Stubs copy catalog `contextLength` or inference `context_length` when present; otherwise `ctx` falls back to 262144.

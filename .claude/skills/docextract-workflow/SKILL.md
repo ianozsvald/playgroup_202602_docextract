@@ -194,7 +194,7 @@ Route:
 | Run all Nebius models | `python extractor.py --all-nebius` |
 | Run all Fireworks models | `python extractor.py --all-fireworks` |
 | Refresh Google registry | `python -m providers.google.sync` (dry-run) / `--probe` / `--write` |
-| Refresh Fireworks registry | `python -m providers.fireworks.sync` (dry-run) / `--probe` / `--write`; missing catalog `contextLength` falls back to `ctx` 262144 |
+| Refresh Fireworks registry | `python -m providers.fireworks.sync` (dry-run) / `--probe` / `--write`; stubs copy catalog `contextLength` or inference `context_length` when present, else `ctx` 262144. Keeps inference-list chat aliases missing from the serverless catalog; skips `supportsServerless=false` ids |
 | Run all backends | `python extractor.py` |
 | Retry failed rows (all providers) | `python extractor.py --retry-failed` |
 | Leaderboard (all models) | `python score.py` |
@@ -442,7 +442,7 @@ Delete the entry to retry on next run.
 data/playgroup_dev_extracted__<provider>__<model-key-slashes-become-double-underscores>.tsv
 ```
 
-Fireworks writes `data/playgroup_dev_extracted__fireworks__<model>.tsv` (21-key registry).
+Fireworks writes `data/playgroup_dev_extracted__fireworks__<model>.tsv` (22-key registry).
 
 **Idempotent runs** — `extractor.py` skips any model whose TSV already exists.
 To re-run a model, delete its TSV first.

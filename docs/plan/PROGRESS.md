@@ -44,4 +44,5 @@ Do not edit manually — skills append rows automatically.
 | 2026-12-20 | slice/fireworks-provider | sync-docs | 4 | APPLIED | Closed Fireworks/Google doc drift: registry counts, provider sets, key fallbacks, Fireworks section; Key Findings OpenRouter avg time now 684.6 from score.py |
 | 2026-12-20 | slice/fireworks-provider | sync-docs | 4 | APPLIED | Synced remaining README/CLAUDE/QUICKSTART/workflow/invariants drift for shared sync retry, Fireworks backend, and `--all-fireworks` |
 | 2026-12-20 | slice/fireworks-provider | sync-docs | 4 | APPLIED | Closed leftover Fireworks stub, slash-id, and account-id fallback drift in README/CLAUDE/workflow/invariants |
+| 2026-12-20 | slice/fireworks-provider | sync-docs | 4 | APPLIED | Synced 22-key Fireworks registry and inference-alias / non-serverless skip rules in README/CLAUDE/QUICKSTART/workflow/invariants |
 
