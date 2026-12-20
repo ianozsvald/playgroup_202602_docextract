@@ -116,7 +116,7 @@ Execution sequence: RED → GREEN → REFACTOR PROD → REFACTOR TESTS → VERIF
 | 14 | No orphaned file references | |
 
 ## Gate Status
-🔀 ON BRANCH — implementation present; EFP closing gates and real gate-evidence not yet run. Previous ✅ PASSED mark was premature.
+On main — implementation (`ae1a1d1`) is present on current `main`; EFP closing gates and real gate-evidence not yet run. Previous ✅ PASSED mark was premature. Do not treat this slice as PASSED until those gates run.
 
 ## What Changed
 | File | Type | Reason |

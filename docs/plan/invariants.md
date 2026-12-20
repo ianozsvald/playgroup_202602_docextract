@@ -12,7 +12,8 @@
 - Google client and sync prefer `GOOGLE_API_KEY`, then `GEMINI_API_KEY`.
 - Fireworks client and sync prefer `FIREWORKS_API_KEY`, then `FIREWORK_API_KEY`. Optional account listing prefers `FIREWORKS_ACCOUNT_ID`, then `FIREWORK_ACCOUNT_ID`.
 - Fireworks stubs copy catalog `contextLength` or inference `context_length` when present; otherwise `ctx` falls back to 262144.
-- Live Gemini catalog refresh is manual: `python -m providers.google.sync` (dry-run / `--probe` / `--write`; `--write` appends extraction/chat stubs only).
+- Live Gemini catalog refresh is manual: `python -m providers.google.sync` (dry-run / `--probe` / `--write`; `--write` appends extraction/chat stubs only). Sync skips specialty ids (TTS, image, music, robotics, agents, and related markers) and API ids already mapped under another registry key.
+- This project's Google key currently 404s `gemini-4-argon`, `gemini-2.5-pro`, `gemini-2.5-flash`, and `gemini-2.5-flash-lite`. `--all-google` stops when a model produces no usable rows.
 → Source: docs/plan/interview_summary.md § Constraints; docs/plan/DECISIONS.md (2026-12-20)
 
 ## Provider Ideas & Constraints Learned from OpenRouter, Doubleword, and V7 Go
