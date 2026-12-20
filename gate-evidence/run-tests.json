@@ -1,0 +1,20 @@
+{
+  "primitive": "run-tests",
+  "slice_id": "slice-fireworks-provider",
+  "invocation_id": "6b053707-74d2-4da9-9ce3-67ecdbf84a7b",
+  "status": "passed",
+  "timestamp": "2026-12-20T18:25:27Z",
+  "evidence": {
+    "stacks_detected": [
+      "python"
+    ],
+    "commands_run": [
+      ".venv/bin/pytest --cov --cov-report=term-missing --cov-report=json:.reports/coverage/coverage.json --junitxml=.test-results/junit.xml -q"
+    ],
+    "total": 89,
+    "passed_count": 89,
+    "failed_count": 0,
+    "failed_tests": [],
+    "coverage_pct": 50.88
+  }
+}
