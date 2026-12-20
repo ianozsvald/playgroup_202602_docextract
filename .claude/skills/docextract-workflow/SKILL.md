@@ -137,7 +137,7 @@ Route:
 - **4** → `python extractor.py --all-google` (includes unpriced Google stubs)
 - **5** → `python extractor.py --all-cerebras`
 - **6** → `python extractor.py --all-nebius`
-- **7** → `python extractor.py --all-fireworks`
+- **7** → `python extractor.py --all-fireworks` (includes unpriced Fireworks stubs)
 - **8** → `python extractor.py` (runs all)
 
 After routing, remind: runs are idempotent — existing TSVs are skipped.
@@ -193,8 +193,8 @@ Route:
 | Run all Cerebras models | `python extractor.py --all-cerebras` |
 | Run all Nebius models | `python extractor.py --all-nebius` |
 | Run all Fireworks models | `python extractor.py --all-fireworks` |
-| Refresh Google registry | `python -m providers.google.sync` (dry-run) / `--write` |
-| Refresh Fireworks registry | `python -m providers.fireworks.sync` (dry-run) / `--probe` / `--write` |
+| Refresh Google registry | `python -m providers.google.sync` (dry-run) / `--probe` / `--write` |
+| Refresh Fireworks registry | `python -m providers.fireworks.sync` (dry-run) / `--probe` / `--write`; missing catalog `contextLength` falls back to `ctx` 262144 |
 | Run all backends | `python extractor.py` |
 | Retry failed rows (all providers) | `python extractor.py --retry-failed` |
 | Leaderboard (all models) | `python score.py` |
@@ -382,7 +382,7 @@ Located near the top of the Key Findings section. Update:
 - Number of Doubleword TSVs / registry size
 
 ### 2 — Provider summary table
-One row per backend (OpenRouter / Doubleword / V7 Go / Google DeepMind / Cerebras / Nebius / Fireworks). Columns to keep current:
+One row per **scored** backend from the `python score.py` Provider summary (OpenRouter / Doubleword / V7 Go / Google DeepMind / Cerebras / Nebius). Include Fireworks only after `data/playgroup_dev_extracted__fireworks__*.tsv` files exist. Columns to keep current:
 `all models` · `active` · `failed` · `avg F1` · `best F1 (model name)` · `fields extracted` · `avg time` · `avg cost`
 
 Derive from `python score.py` tail output. DW row is most likely to change.

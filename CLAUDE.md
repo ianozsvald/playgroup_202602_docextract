@@ -11,7 +11,7 @@ This is a **multi-model LLM benchmark** that extracts structured fields from UK 
 - **Google DeepMind** (32 registry keys: 12 previously scored active, 2 deprecated, 18 unpriced extraction stubs; sync)
 - **Cerebras** (2 models, sync)
 - **Nebius Token Factory** (24 registry entries, sync)
-- **Fireworks AI** (21 registry keys: starter `fireworks-glm-5p3-flash` plus 20 unpriced extraction stubs; sync)
+- **Fireworks AI** (21 registry keys, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 20 live-sync stubs; sync)
 
 The benchmark scores each model using F1/Precision/Recall and generates an interactive HTML playground for analysis.
 
@@ -53,7 +53,7 @@ python extractor.py --all-v7
 python extractor.py --all-google   # includes 18 unpriced extraction stubs
 python extractor.py --all-cerebras
 python extractor.py --all-nebius
-python extractor.py --all-fireworks
+python extractor.py --all-fireworks   # includes all 21 currently unpriced Fireworks keys
 
 # Retry failed rows from previous run (DW/V7 resubmit; OpenRouter/Google/Cerebras/Nebius/Fireworks re-call error/blank rows only)
 python extractor.py --retry-failed
@@ -163,7 +163,7 @@ All backends share a common interface in `extractor.py` but have different execu
 | `providers/google/models.py` | Google DeepMind | ⚠️ Manual trigger (`python -m providers.google.sync --write` appends extraction stubs; never removes) | 32 (12 previously scored active + 2 deprecated + 18 unpriced extraction stubs) |
 | `providers/cerebras/models.py` | Cerebras | ⚠️ Manual trigger (`python -m providers.cerebras.sync --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
 | `providers/nebius/models.py` | Nebius Token Factory | ⚠️ Manual trigger (`python -m providers.nebius.sync --write` appends stubs; never removes) | 24 (all stubs; prices 0 until set manually) |
-| `providers/fireworks/models.py` | Fireworks AI | ⚠️ Manual trigger (`python -m providers.fireworks.sync --write` appends stubs; never removes) | 21 (starter `fireworks-glm-5p3-flash` + 20 unpriced extraction stubs) |
+| `providers/fireworks/models.py` | Fireworks AI | ⚠️ Manual trigger (`python -m providers.fireworks.sync --write` appends stubs; never removes) | 21 (all currently unpriced: starter `fireworks-glm-5p3-flash` + 20 live-sync stubs) |
 
 **Doubleword sync — two independent mechanisms:**
 - **New-model detection** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `providers/doubleword/models.py` is auto-appended as a stub (`auto_added: True`, price `0.00`, tier `standard`). Review price/tier/ctx after the run.
@@ -173,11 +173,13 @@ All backends share a common interface in `extractor.py` but have different execu
 
 ### Model Name Normalization
 
-V7 registry keys can contain `/` (e.g., `v7-go-agent-v2/claude-sonnet`), but TSV filenames use `__`:
+V7 and Nebius registry keys can contain `/` (e.g., `v7-go-agent-v2/claude-sonnet`, `nebius-zai-org/GLM-5.2`), but TSV filenames use `__`:
 - Registry key: `v7-go-agent-v2/claude-sonnet`
 - Output file: `data/playgroup_dev_extracted__v7__v7-go-agent-v2__claude-sonnet.tsv`
+- Registry key: `nebius-zai-org/GLM-5.2`
+- Output file: `data/playgroup_dev_extracted__nebius__nebius-zai-org__GLM-5.2.tsv`
 
-The scorer and playground **shorten** display names when all models share the same `agent__` prefix (e.g., `gpt4-1` instead of `v7-go-agent-v2__gpt4-1`), but filenames and `extraction_stats.csv` always use full ids.
+`score.py` and `playground.py` join those TSV names back to stats/CSV keys that still use `/`. The scorer and playground **shorten** display names only when every model name that contains `__` shares the same `agent__` prefix (e.g., `gpt4-1` instead of `v7-go-agent-v2__gpt4-1`). Mixed `__` prefixes, including current Nebius ids, stay full-length. TSV filenames replace `/` with `__`. Nebius `extraction_stats.csv` keys keep `/`; V7 stats keys use `__`.
 
 ### Data Flow
 
@@ -278,8 +280,8 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/nebius/models.py` | Nebius model registry, `nebius-{org}/{model}` keys. 24 models, all stubs with price 0/tier unknown until set manually. |
 | `providers/nebius/sync.py` | `--probe` lists live Nebius model ids from `/v1/models`; `--write` appends stubs for new ids (never removes entries) |
 | `providers/fireworks/client.py` | Fireworks AI client (sync per-row, OpenAI-compatible at `https://api.fireworks.ai/inference/v1`); requires `FIREWORKS_API_KEY` (`FIREWORK_API_KEY` fallback). Registry keys are `fireworks-<slug>`; the API id is `accounts/fireworks/models/<slug>`. Output files: `data/playgroup_dev_extracted__fireworks__<model>.tsv`. |
-| `providers/fireworks/models.py` | Fireworks model registry, `fireworks-*` keys. 21 entries: starter `fireworks-glm-5p3-flash` plus 20 unpriced extraction stubs from live sync. |
-| `providers/fireworks/sync.py` | `--probe` lists live Fireworks model ids; `--write` appends stubs for new chat/instruct ids (never removes entries). Reads the public serverless catalog at `accounts/fireworks`; optional `FIREWORKS_ACCOUNT_ID` also lists that account's models. |
+| `providers/fireworks/models.py` | Fireworks model registry, `fireworks-*` keys. 21 entries, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 20 live-sync stubs. |
+| `providers/fireworks/sync.py` | `--probe` lists live Fireworks model ids; `--write` appends stubs for new chat/instruct ids (never removes entries). Reads the public serverless catalog at `accounts/fireworks`; optional `FIREWORKS_ACCOUNT_ID` (`FIREWORK_ACCOUNT_ID` fallback) also lists that account's models. If the management list is empty, sync falls back to `GET https://api.fireworks.ai/inference/v1/models`. Missing catalog `contextLength` falls back to `ctx` 262144. Confirm prices at https://fireworks.ai/models. |
 | `score.py` | F1/Precision/Recall scorer with field-level similarity. No args → leaderboard; pass filename → verbose diff |
 | `playground.py` | Generates `which-models-extracted-playground.html` from `data/`. Paired table/chart views per tab; F1 + exact-match dual scoring. After regenerate, agents must run `/docextract-workflow` Playground Data Integrity Gate. |
 | `.claude/skills/docextract-workflow/` | Project workflow skill (`/docextract-workflow`): stage detection, cadence, and playground integrity checklist (`playground-integrity.md`). |
@@ -374,7 +376,7 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Graceful shutdown**: Ctrl-C during Doubleword or V7 polling preserves checkpoints and resumes on next run
 - **All providers scored together**: `score.py` and `playground.py` automatically include any `data/playgroup_dev_extracted__*.tsv` files regardless of backend
 - **Playground integrity**: After `python playground.py`, numbers in every tab must match `score.py` / `extraction_stats.csv` / TSVs, and tables must stay in sync with charts — enforce via `/docextract-workflow` (do not hand-edit the HTML)
-- **Short labels in UI**: When all `__`-suffixed models share the same agent prefix, leaderboards and playground show shortened names (e.g., `gpt4-1`), but filenames and CSV stay full-length
+- **Short labels in UI**: When every `__`-suffixed model shares the same `agent__` prefix, leaderboards and playground show shortened names (e.g., `gpt4-1`). Mixed prefixes, including current Nebius ids, stay full-length. TSV filenames replace `/` with `__`. Nebius stats CSV keys keep `/`.
 - **OpenRouter tiers** (in `providers/openrouter/models.py`): `free`, `ultra_cheap` (<$0.30/M), `great_value` ($0.30–$1.00/M), `premium` (>$1.00/M)
 - **Doubleword tiers** (in `providers/doubleword/models.py`): `budget`, `standard`, `premium`, `ocr`; prices are **Async (`1h` tariff)** $/M, last synced from app.doubleword.ai/models 2026-12-17, checked against the live API `GET https://api.doubleword.ai/v1/models?include=pricing` (needs `DOUBLEWORD_API_KEY`; the docs catalog at `docs.doubleword.ai/inference-api/models` is a cross-check only). Batch 24h is cheaper; default extractor window remains `1h`. Costs for stored runs are recomputed from tokens with the tariff in effect on the run date; runs before a price change keep the price recorded at the time.
 - **Doubleword config metadata**: Each entry has `intelligence` score, `quantization`, `apis` (batch/async/realtime), `params_total`/`params_active`, `thinking_default`, `dottxt` flag (structured gen), `ocr` flag with `ocr_prompt`/`ocr_max_image_dim`, optional `two_step_ocr` + `ocr_extract_model`, `description`, and `usage_notes`
@@ -384,4 +386,4 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Hardest fields** (even top models struggle): `income_annually_in_british_pounds`, `spending_annually_in_british_pounds`
 - **Google key preference**: client and sync read `GOOGLE_API_KEY` first, then `GEMINI_API_KEY`. A stale fallback key can 401 while a current `GOOGLE_API_KEY` still works.
 - **Google stubs**: `--all-google` and default `python extractor.py` include the 18 unpriced extraction stubs. Fill prices/tiers before treating those runs as costed.
-- **Fireworks stubs**: `--all-fireworks` and default `python extractor.py` include the 20 unpriced extraction stubs. Fill prices/tiers before treating those runs as costed.
+- **Fireworks stubs**: `--all-fireworks` and default `python extractor.py` include all 21 currently unpriced Fireworks keys. Fill prices/tiers before treating those runs as costed. Missing catalog `contextLength` falls back to `ctx` 262144.

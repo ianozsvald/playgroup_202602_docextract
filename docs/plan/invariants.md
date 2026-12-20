@@ -7,10 +7,12 @@
 - Direct Google DeepMind Gemini API support via OpenAI-compatible endpoint with existing `openai` client.
 - Output format: Tab-separated key-value pairs (`key=value`) per row matching `ALL_FIELDS`.
 - Model naming convention: `google-*` prefix for direct provider auto-detection; `fireworks-*` prefix for Fireworks AI auto-detection.
-- Live Fireworks catalog refresh is manual: `python -m providers.fireworks.sync` (`--write` appends chat/instruct stubs only).
+- Live Fireworks catalog refresh is manual: `python -m providers.fireworks.sync` (dry-run / `--probe` / `--write`; `--write` appends chat/instruct stubs only).
 - Synchronous per-row extraction over `data/playgroup_dev_in.tsv` matching OpenRouter parity.
 - Google client and sync prefer `GOOGLE_API_KEY`, then `GEMINI_API_KEY`.
-- Live Gemini catalog refresh is manual: `python -m providers.google.sync` (`--write` appends extraction/chat stubs only).
+- Fireworks client and sync prefer `FIREWORKS_API_KEY`, then `FIREWORK_API_KEY`. Optional account listing prefers `FIREWORKS_ACCOUNT_ID`, then `FIREWORK_ACCOUNT_ID`.
+- Fireworks stubs copy catalog `contextLength` when present; otherwise `ctx` falls back to 262144.
+- Live Gemini catalog refresh is manual: `python -m providers.google.sync` (dry-run / `--probe` / `--write`; `--write` appends extraction/chat stubs only).
 → Source: docs/plan/interview_summary.md § Constraints; docs/plan/DECISIONS.md (2026-12-20)
 
 ## Provider Ideas & Constraints Learned from OpenRouter, Doubleword, and V7 Go
