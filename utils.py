@@ -1,5 +1,6 @@
 import json
 import os
+from collections import deque
 import re
 import sys
 import time
@@ -142,6 +143,41 @@ def call_with_backoff(call, label: str, model_name: str,
                 log.error("[{}] Error calling {}: {}", label, model_name, e)
                 raise
     raise RuntimeError(f"No valid response from {model_name} after {max_retries + 1} attempts")
+
+
+class RollingTokenPacer:
+    """Hold calls back so tokens sent in any rolling window stay under budget.
+
+    Proactive counterpart to call_with_backoff: pace() sleeps before a call when
+    the window is full; record() adds the tokens a finished call actually used.
+    """
+
+    def __init__(self, budget: int, window_secs: float = 60.0,
+                 clock=time.time, sleep=time.sleep) -> None:
+        self.budget = budget
+        self.window_secs = window_secs
+        self._clock = clock
+        self._sleep = sleep
+        self._window: deque[tuple[float, int]] = deque()
+
+    def _expire(self, now: float) -> None:
+        while self._window and self._window[0][0] < now - self.window_secs:
+            self._window.popleft()
+
+    def pace(self, estimated_tokens: int) -> None:
+        """Sleep until adding estimated_tokens keeps the rolling sum within budget."""
+        now = self._clock()
+        self._expire(now)
+        while self._window and sum(t for _, t in self._window) + estimated_tokens > self.budget:
+            wait = self._window[0][0] + self.window_secs - now
+            if wait > 0:
+                self._sleep(wait)
+            now = self._clock()
+            self._expire(now)
+
+    def record(self, tokens: int) -> None:
+        """Add the tokens a completed call used to the rolling window."""
+        self._window.append((self._clock(), tokens))
 
 
 def read_usage(response) -> tuple[int, int, bool]:

@@ -425,3 +425,89 @@ class TestFireworksRegistryShould:
         assert "fireworks-rune" in excluded
         assert "fireworks-rune" not in included
         assert len(included) == len(FIREWORKS_MODELS) - len(excluded)
+
+
+class TestFireworksTPMPacingShould:
+    """Tests for the optional FIREWORKS_TPM_BUDGET rolling TPM guard."""
+
+    def test_given_zero_budget_when_pace_called_then_no_sleep_occurs(self, monkeypatch) -> None:
+        """
+        Scenario: Default budget=0 means pacing is disabled; calls go through immediately
+        Slice: fireworks-provider
+        Given FIREWORKS_TPM_BUDGET is not set (defaults to 0)
+        When _pace_before_call is invoked
+        Then time.sleep is never called
+        """
+        import providers.fireworks.client as fw
+
+        ### Given
+        monkeypatch.setitem(fw._PACE, "budget", 0)
+        fw._PACE["window"].clear()
+
+        ### When / Then
+        with patch("providers.fireworks.client.time") as mock_time:
+            mock_time.time.return_value = 1000.0
+            fw._pace_before_call(500_000)
+            mock_time.sleep.assert_not_called()
+
+    def test_given_positive_budget_when_tokens_fit_then_no_sleep_occurs(self, monkeypatch) -> None:
+        """
+        Scenario: Usage is within budget so the call proceeds without sleeping
+        Slice: fireworks-provider
+        Given FIREWORKS_TPM_BUDGET=600000 and rolling window is empty
+        When _pace_before_call is called with 50000 tokens
+        Then time.sleep is never called
+        """
+        import providers.fireworks.client as fw
+
+        ### Given
+        monkeypatch.setitem(fw._PACE, "budget", 600_000)
+        fw._PACE["window"].clear()
+
+        ### When / Then
+        with patch("providers.fireworks.client.time") as mock_time:
+            mock_time.time.return_value = 1000.0
+            fw._pace_before_call(50_000)
+            mock_time.sleep.assert_not_called()
+
+    def test_given_record_tokens_with_zero_budget_then_window_stays_empty(self, monkeypatch) -> None:
+        """
+        Scenario: Token recording is skipped when pacing is disabled
+        Slice: fireworks-provider
+        Given budget=0
+        When _record_tokens is called
+        Then the rolling window remains empty
+        """
+        import providers.fireworks.client as fw
+
+        ### Given
+        monkeypatch.setitem(fw._PACE, "budget", 0)
+        fw._PACE["window"].clear()
+
+        ### When
+        fw._record_tokens(10_000)
+
+        ### Then
+        assert len(fw._PACE["window"]) == 0
+
+    def test_given_record_tokens_with_positive_budget_then_window_has_entry(self, monkeypatch) -> None:
+        """
+        Scenario: Token recording appends to window when pacing is active
+        Slice: fireworks-provider
+        Given budget=600000
+        When _record_tokens is called with 10000 tokens
+        Then the rolling window has one entry with that token count
+        """
+        import providers.fireworks.client as fw
+
+        ### Given
+        monkeypatch.setitem(fw._PACE, "budget", 600_000)
+        fw._PACE["window"].clear()
+
+        ### When
+        fw._record_tokens(10_000)
+
+        ### Then
+        assert len(fw._PACE["window"]) == 1
+        _, recorded = fw._PACE["window"][0]
+        assert recorded == 10_000

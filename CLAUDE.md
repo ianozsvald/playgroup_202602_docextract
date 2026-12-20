@@ -347,6 +347,7 @@ FIREWORK_API_KEY=your-fireworks-api-key   # accepted alternate if FIREWORKS_API_
 ```bash
 FIREWORKS_ACCOUNT_ID=your-fireworks-account-id  # preferred; optional, lists this account's own models
 FIREWORK_ACCOUNT_ID=your-fireworks-account-id   # accepted alternate
+FIREWORKS_TPM_BUDGET=600000  # optional; default 0 (disabled); enable rolling 60s TPM guard when hitting 429s
 ```
 
 ### Optional V7 Go overrides
@@ -389,4 +390,5 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Google 404 / abort**: this project's key currently 404s `gemini-4-argon`, `gemini-2.5-pro`, `gemini-2.5-flash`, and `gemini-2.5-flash-lite`. `_run_google` raises when a model produces no usable rows, and `main()` does not catch that error, so `--all-google` and default `python extractor.py` stop before later Google stubs and later backends. Existing Argon TSVs remain scored historical runs. Prefer `google-gemini-3.8-flash` for a live smoke extraction.
 - **Fireworks stubs**: `--all-fireworks` and default `python extractor.py` include all 22 currently unpriced Fireworks keys. Fill prices/tiers before treating those runs as costed. Stubs copy catalog `contextLength` or inference `context_length` when present; otherwise `ctx` falls back to 262144.
 - **Fireworks unsupported models**: registry entries whose `notes` starts with `UNSUPPORTED:` are silently skipped by `--all-fireworks`. Currently: `fireworks-rune` (System One decision model; rejects `/v1/chat/completions` with 400).
+- **Fireworks TPM pacing**: disabled by default (`FIREWORKS_TPM_BUDGET=0`). Set a positive integer (e.g. `FIREWORKS_TPM_BUDGET=600000`) to enable the same rolling 60-second token guard used by Cerebras and Nebius. Use when hitting 429s on rapid multi-model runs.
 - **fireworks-minimax-m3p1-flash**: 9/10 rows extracted. Row 2 (`34646877…pdf`) returns empty after a full 32768-token retry — the model exhausts the completion budget on reasoning before JSON output. Accepted as a known blank; not counted against the model's F1 average.
