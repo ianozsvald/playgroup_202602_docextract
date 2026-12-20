@@ -244,4 +244,15 @@ FIREWORKS_MODELS: dict[str, dict] = {
         "thinking_level": None,
         "notes": 'Auto-added from Fireworks API; pricing and context to be confirmed',
     },
+    "fireworks-minimax-m4-1209": {
+        "model": 'accounts/fireworks/models/minimax-m4-1209',
+        "multimodal": True,
+        "modalities": ['text', 'image'],
+        "tier": 'unknown',
+        "price_in": 0,
+        "price_out": 0,
+        "ctx": 1048576,
+        "thinking_level": None,
+        "notes": 'Auto-added from Fireworks API; pricing and context to be confirmed',
+    },
 }

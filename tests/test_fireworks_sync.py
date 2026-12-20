@@ -4,9 +4,12 @@ Created: 2026-12-20
 Scope: Fireworks model sync — extraction-only filter, registry keys, stub metadata.
 """
 
+from unittest.mock import patch
+
 from providers.fireworks.sync import (
     _get_api_key,
     append_stubs,
+    fetch_model_records,
     get_account_id,
     is_extraction_model,
     make_stub,
@@ -252,3 +255,51 @@ class TestFireworksSyncShould:
         exec(compile(path.read_text(), str(path), "exec"), namespace)
         assert namespace["FIREWORKS_MODELS"]["fireworks-glm-5p3-flash"]["price_in"] == 0.10
         assert "fireworks-qwen3-8b" in namespace["FIREWORKS_MODELS"]
+
+    def test_given_inference_alias_absent_from_catalog_when_fetched_then_it_is_kept(self) -> None:
+        """
+        Scenario: Dated inference aliases that still serve chat are registered
+        Slice: fireworks-provider
+        Given a serverless catalog plus an inference-only chat alias
+        When live model records are fetched
+        Then the alias is included and on-demand catalog ids stay out
+        """
+        ### Given
+        serverless = [{
+            "id": "accounts/fireworks/models/minimax-m4",
+            "ctx": 1048576,
+            "price_in": 0,
+            "price_out": 0,
+            "multimodal": True,
+            "supports_serverless": True,
+        }]
+        full_catalog = serverless + [{
+            "id": "accounts/fireworks/models/gpt-oss-120b",
+            "ctx": 131072,
+            "price_in": 0,
+            "price_out": 0,
+            "multimodal": False,
+            "supports_serverless": False,
+        }]
+        inference = [
+            {"id": "accounts/fireworks/models/minimax-m4", "ctx": 1048576, "price_in": 0, "price_out": 0, "multimodal": True},
+            {"id": "accounts/fireworks/models/minimax-m4-1209", "ctx": 1048576, "price_in": 0, "price_out": 0, "multimodal": True},
+            {"id": "accounts/fireworks/models/gpt-oss-120b", "ctx": 131072, "price_in": 0, "price_out": 0, "multimodal": False},
+            {"id": "accounts/fireworks/routers/glm-5p3-flash-spot", "ctx": 1048576, "price_in": 0, "price_out": 0, "multimodal": True},
+        ]
+
+        def fake_management(api_key, account_id, serverless_only=True):
+            return serverless if serverless_only else full_catalog
+
+        ### When
+        with patch("providers.fireworks.sync.fetch_management_records", side_effect=fake_management), \
+             patch("providers.fireworks.sync.fetch_inference_records", return_value=inference), \
+             patch("providers.fireworks.sync.get_account_id", return_value=None):
+            records = fetch_model_records("test-key")
+
+        ### Then
+        ids = [record["id"] for record in records]
+        assert "accounts/fireworks/models/minimax-m4" in ids
+        assert "accounts/fireworks/models/minimax-m4-1209" in ids
+        assert "accounts/fireworks/models/gpt-oss-120b" not in ids
+        assert "accounts/fireworks/routers/glm-5p3-flash-spot" not in ids

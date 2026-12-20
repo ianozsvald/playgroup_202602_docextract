@@ -9,8 +9,11 @@ Needs FIREWORKS_API_KEY (or FIREWORK_API_KEY) in the environment or .env.
 The public serverless catalog is
 GET https://api.fireworks.ai/v1/accounts/fireworks/models?filter=supports_serverless=true
 A user FIREWORKS_ACCOUNT_ID (or legacy FIREWORK_ACCOUNT_ID) lists that account's own
-models, which is often empty. If the management list is unavailable, sync falls back
-to GET https://api.fireworks.ai/inference/v1/models.
+models, which is often empty. Sync also reads GET https://api.fireworks.ai/inference/v1/models
+and keeps chat ids that are absent from the management catalog (dated aliases such as
+minimax-m4-1209). Catalog ids marked supportsServerless=false are skipped: they 404
+unless a dedicated deployment exists. If the management list is unavailable, sync
+falls back to the inference list alone.
 
 The live catalog also lists embeddings, rerankers, routers, image, and audio ids.
 Those are skipped, matching how other providers keep extraction registries to
@@ -134,19 +137,23 @@ def _record_from_management(item: dict) -> dict | None:
         "price_in": price_in,
         "price_out": price_out,
         "multimodal": multimodal,
+        "supports_serverless": bool(item.get("supportsServerless")),
     }
 
 
-def fetch_management_records(api_key: str, account_id: str) -> list[dict]:
-    """Return serverless model records from the Fireworks management API."""
+def fetch_management_records(
+    api_key: str, account_id: str, serverless_only: bool = True
+) -> list[dict]:
+    """Return model records from the Fireworks management API."""
     records: list[dict] = []
     page_token: str | None = None
     url = MANAGEMENT_MODELS_URL.format(account_id=account_id)
     while True:
         params = {
-            "filter": "supports_serverless=true",
             "pageSize": _PAGE_SIZE,
         }
+        if serverless_only:
+            params["filter"] = "supports_serverless=true"
         if page_token:
             params["pageToken"] = page_token
         resp = httpx.get(url, headers=_headers(api_key), params=params, timeout=TIMEOUT_SECS)
@@ -171,18 +178,19 @@ def fetch_inference_records(api_key: str) -> list[dict]:
         model_id = item.get("id")
         if not model_id:
             continue
+        ctx = item.get("context_length")
         records.append({
             "id": model_id,
-            "ctx": None,
+            "ctx": int(ctx) if ctx else None,
             "price_in": 0,
             "price_out": 0,
-            "multimodal": False,
+            "multimodal": bool(item.get("supports_image_input")),
         })
     return records
 
 
 def fetch_model_records(api_key: str) -> list[dict]:
-    """Load the public serverless catalog, plus any user-account models, else /inference/v1/models."""
+    """Load serverless catalog models, plus inference-only chat aliases."""
     records: list[dict] = []
     seen: set[str] = set()
 
@@ -211,10 +219,40 @@ def fetch_model_records(api_key: str) -> list[dict]:
                 exc.__class__.__name__,
             )
 
-    if records:
+    if not records:
+        log.warning("Fireworks management model list was empty; falling back to /inference/v1/models")
+        return fetch_inference_records(api_key)
+
+    non_serverless_ids: set[str] = set()
+    try:
+        for record in fetch_management_records(
+            api_key, PUBLIC_CATALOG_ACCOUNT, serverless_only=False
+        ):
+            if not record.get("supports_serverless"):
+                non_serverless_ids.add(record["id"])
+    except httpx.HTTPError as exc:
+        log.warning(
+            "Fireworks full catalog list failed ({}); skipping inference-only aliases",
+            exc.__class__.__name__,
+        )
         return records
-    log.warning("Fireworks management model list was empty; falling back to /inference/v1/models")
-    return fetch_inference_records(api_key)
+
+    try:
+        extras = []
+        for record in fetch_inference_records(api_key):
+            model_id = record["id"]
+            if model_id in seen or model_id in non_serverless_ids:
+                continue
+            if not is_extraction_model(model_id):
+                continue
+            extras.append(record)
+        _extend(extras)
+    except httpx.HTTPError as exc:
+        log.warning(
+            "Fireworks inference model list failed ({})",
+            exc.__class__.__name__,
+        )
+    return records
 
 
 def known_api_ids(registry: dict) -> set[str]:
