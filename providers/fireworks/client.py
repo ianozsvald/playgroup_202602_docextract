@@ -5,7 +5,7 @@ https://api.fireworks.ai/inference/v1. Mirrors the Cerebras/Nebius clients:
 exponential backoff on rate limits, context truncation, triple-backtick JSON
 parsing, and dedicated call logging.
 
-Requires FIREWORKS_API_KEY in the environment or .env.
+Requires FIREWORKS_API_KEY in the environment or .env. FIREWORK_API_KEY is accepted as a fallback.
 """
 
 import os
@@ -32,11 +32,11 @@ _API_PREFIX = "accounts/fireworks/models/"
 
 
 def _get_api_key() -> str:
-    """Retrieve the Fireworks API key from the environment."""
-    api_key = os.getenv("FIREWORKS_API_KEY")
+    """Retrieve the Fireworks API key, preferring FIREWORKS_API_KEY then FIREWORK_API_KEY."""
+    api_key = os.getenv("FIREWORKS_API_KEY") or os.getenv("FIREWORK_API_KEY")
     if not api_key:
         raise ValueError(
-            "FIREWORKS_API_KEY must be set in your environment or .env file "
+            "FIREWORKS_API_KEY (or FIREWORK_API_KEY) must be set in your environment or .env file "
             "to call Fireworks AI models."
         )
     return api_key

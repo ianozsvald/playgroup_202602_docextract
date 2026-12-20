@@ -50,6 +50,23 @@ class TestFireworksSyncShould:
         ### Then
         assert kept is False, f"Expected {model_id} to be skipped"
 
+    def test_given_router_id_when_filtered_then_it_is_skipped(self) -> None:
+        """
+        Scenario: Spot/flex routers are not extraction catalog models
+        Slice: fireworks-provider
+        Given a Fireworks router model id
+        When the extraction filter runs
+        Then the model is skipped
+        """
+        ### Given
+        model_id = "accounts/fireworks/routers/glm-5p3-flash-spot"
+
+        ### When
+        kept = is_extraction_model(model_id)
+
+        ### Then
+        assert kept is False, f"Expected {model_id} to be skipped"
+
     def test_given_reranker_id_when_filtered_then_it_is_skipped(self) -> None:
         """
         Scenario: Rerankers are not document extractors

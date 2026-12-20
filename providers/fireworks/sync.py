@@ -5,13 +5,16 @@ Usage:
     python -m providers.fireworks.sync --probe    # print live model ids and exit
     python -m providers.fireworks.sync --write    # append stubs for new extraction models (never removes entries)
 
-Needs FIREWORKS_API_KEY in the environment or .env.
-When FIREWORKS_ACCOUNT_ID (or legacy FIREWORK_ACCOUNT_ID) is set, the management
-list GET https://api.fireworks.ai/v1/accounts/{account_id}/models?filter=supports_serverless=true
-is preferred. Otherwise the OpenAI-compatible GET https://api.fireworks.ai/inference/v1/models is used.
+Needs FIREWORKS_API_KEY (or FIREWORK_API_KEY) in the environment or .env.
+The public serverless catalog is
+GET https://api.fireworks.ai/v1/accounts/fireworks/models?filter=supports_serverless=true
+A user FIREWORKS_ACCOUNT_ID (or legacy FIREWORK_ACCOUNT_ID) lists that account's own
+models, which is often empty. If the management list is unavailable, sync falls back
+to GET https://api.fireworks.ai/inference/v1/models.
 
-The live catalog also lists embeddings, rerankers, image, and audio ids. Those are
-skipped, matching how other providers keep extraction registries to chat/instruct models.
+The live catalog also lists embeddings, rerankers, routers, image, and audio ids.
+Those are skipped, matching how other providers keep extraction registries to
+chat/instruct models.
 New stubs copy context length and prices when the management API provides them;
 otherwise price 0 and tier "unknown" until confirmed.
 """
@@ -37,6 +40,7 @@ MANAGEMENT_MODELS_URL = "https://api.fireworks.ai/v1/accounts/{account_id}/model
 TIMEOUT_SECS = 20
 _PAGE_SIZE = 200
 _API_PREFIX = "accounts/fireworks/models/"
+PUBLIC_CATALOG_ACCOUNT = "fireworks"
 
 # Specialty ids that are not document-extraction chat models.
 _NON_EXTRACTION_MARKERS = (
@@ -51,11 +55,12 @@ _NON_EXTRACTION_MARKERS = (
     "sdxl",
     "audio",
     "moderation",
+    "firerouter",
 )
 
 
 def _get_api_key() -> str | None:
-    return os.getenv("FIREWORKS_API_KEY")
+    return os.getenv("FIREWORKS_API_KEY") or os.getenv("FIREWORK_API_KEY")
 
 
 def get_account_id() -> str | None:
@@ -65,7 +70,11 @@ def get_account_id() -> str | None:
 
 def is_extraction_model(model_id: str) -> bool:
     """True when the id looks like a chat/instruct model this benchmark can score."""
+    if not model_id:
+        return False
     lowered = model_id.lower()
+    if lowered in {"auto"} or "/routers/" in lowered:
+        return False
     return not any(marker in lowered for marker in _NON_EXTRACTION_MARKERS)
 
 
@@ -173,16 +182,38 @@ def fetch_inference_records(api_key: str) -> list[dict]:
 
 
 def fetch_model_records(api_key: str) -> list[dict]:
-    """Prefer the management list when an account id is set; else use /inference/v1/models."""
-    account_id = get_account_id()
-    if account_id:
+    """Load the public serverless catalog, plus any user-account models, else /inference/v1/models."""
+    records: list[dict] = []
+    seen: set[str] = set()
+
+    def _extend(batch: list[dict]) -> None:
+        for record in batch:
+            model_id = record["id"]
+            if model_id not in seen:
+                seen.add(model_id)
+                records.append(record)
+
+    try:
+        _extend(fetch_management_records(api_key, PUBLIC_CATALOG_ACCOUNT))
+    except httpx.HTTPError as exc:
+        log.warning(
+            "Fireworks public serverless list failed ({})",
+            exc.__class__.__name__,
+        )
+
+    user_account = get_account_id()
+    if user_account and user_account != PUBLIC_CATALOG_ACCOUNT:
         try:
-            return fetch_management_records(api_key, account_id)
+            _extend(fetch_management_records(api_key, user_account))
         except httpx.HTTPError as exc:
             log.warning(
-                "Fireworks management model list failed ({}); falling back to /inference/v1/models",
+                "Fireworks account model list failed ({})",
                 exc.__class__.__name__,
             )
+
+    if records:
+        return records
+    log.warning("Fireworks management model list was empty; falling back to /inference/v1/models")
     return fetch_inference_records(api_key)
 
 
@@ -272,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
 
     api_key = _get_api_key()
     if not api_key:
-        log.error("FIREWORKS_API_KEY is not set (shell or .env); nothing fetched")
+        log.error("FIREWORKS_API_KEY or FIREWORK_API_KEY is not set (shell or .env); nothing fetched")
         return 1
 
     try:

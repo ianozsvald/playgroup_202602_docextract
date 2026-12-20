@@ -1,9 +1,10 @@
 """Nebius Token Factory API client.
 
 Direct caller for Nebius models via the OpenAI-compatible endpoint at
-https://api.studio.nebius.ai/v1. Shares utils.call_with_backoff, Retry-After, and
-the rolling TPM pacer with the other sync clients. Context truncation, triple-backtick
-JSON parsing, and dedicated call logging match the Cerebras client.
+https://api.studio.nebius.ai/v1. Shares utils.call_with_backoff and Retry-After
+with the other sync clients, and keeps a rolling TPM safety guard. Context
+truncation, triple-backtick JSON parsing, and dedicated call logging match the
+Cerebras client.
 
 Requires NEBIUS_TOKEN_FACTORY_KEY in the environment or .env.
 """

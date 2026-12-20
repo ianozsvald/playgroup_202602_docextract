@@ -5,6 +5,7 @@ from difflib import SequenceMatcher
 
 from providers.cerebras.models import CEREBRAS_MODELS
 from providers.doubleword.models import DOUBLEWORD_MODELS
+from providers.fireworks.models import FIREWORKS_MODELS
 from providers.google.models import GOOGLE_MODELS
 from providers.nebius.models import NEBIUS_MODELS
 from providers.openrouter.models import OPENROUTER_MODELS
@@ -20,6 +21,7 @@ ALL_MODELS = {
     **GOOGLE_MODELS,
     **CEREBRAS_MODELS,
     **NEBIUS_MODELS,
+    **FIREWORKS_MODELS,
 }
 
 # Fields where exact match is required (no fuzzy scoring)

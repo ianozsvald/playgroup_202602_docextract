@@ -73,14 +73,19 @@ _DEPRECATED_MODELS: dict[str, dict] = {
 def load_model_meta() -> dict:
     """Read tier, pricing and modality info from all model configs."""
     try:
-        from config_models_openrouter import OPENROUTER_MODELS
-        from config_models_doubleword import DOUBLEWORD_MODELS
-        from config_models_google import GOOGLE_MODELS
-        from config_models_cerebras import CEREBRAS_MODELS
-        from config_models_v7 import V7_MODELS
+        from providers.openrouter.models import OPENROUTER_MODELS
+        from providers.doubleword.models import DOUBLEWORD_MODELS
+        from providers.google.models import GOOGLE_MODELS
+        from providers.cerebras.models import CEREBRAS_MODELS
+        from providers.nebius.models import NEBIUS_MODELS
+        from providers.fireworks.models import FIREWORKS_MODELS
+        from providers.v7.models import V7_MODELS
     except ImportError:
         return {}
-    all_models = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS, **CEREBRAS_MODELS}
+    all_models = {
+        **OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS,
+        **CEREBRAS_MODELS, **NEBIUS_MODELS, **FIREWORKS_MODELS,
+    }
     meta = {}
     for short_name, cfg in all_models.items():
         if not isinstance(cfg, dict):
@@ -249,12 +254,17 @@ def load_extraction_stats() -> dict:
         avg_prompt = 180_000   # typical total prompt tokens across 11 rows
         avg_completion = 1_500
         try:
-            from config_models_openrouter import OPENROUTER_MODELS
-            from config_models_doubleword import DOUBLEWORD_MODELS
-            from config_models_google import GOOGLE_MODELS
-            from config_models_cerebras import CEREBRAS_MODELS
-            from config_models_v7 import V7_MODELS
-            all_models = {**OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS, **CEREBRAS_MODELS}
+            from providers.openrouter.models import OPENROUTER_MODELS
+            from providers.doubleword.models import DOUBLEWORD_MODELS
+            from providers.google.models import GOOGLE_MODELS
+            from providers.cerebras.models import CEREBRAS_MODELS
+            from providers.nebius.models import NEBIUS_MODELS
+            from providers.fireworks.models import FIREWORKS_MODELS
+            from providers.v7.models import V7_MODELS
+            all_models = {
+                **OPENROUTER_MODELS, **DOUBLEWORD_MODELS, **V7_MODELS, **GOOGLE_MODELS,
+                **CEREBRAS_MODELS, **NEBIUS_MODELS, **FIREWORKS_MODELS,
+            }
         except ImportError:
             all_models = {}
         for model_name, cfg in all_models.items():
@@ -429,6 +439,10 @@ def main():
                 model_providers[name] = "google"
             elif name.startswith("cerebras-"):
                 model_providers[name] = "cerebras"
+            elif name.startswith("nebius-"):
+                model_providers[name] = "nebius"
+            elif name.startswith("fireworks-"):
+                model_providers[name] = "fireworks"
             else:
                 model_providers[name] = "openrouter"
 
@@ -897,17 +911,21 @@ function providerLabel(m){
   if(p==='v7') return 'V7 Go'
   if(p==='google') return 'Google DeepMind'
   if(p==='cerebras') return 'Cerebras'
+  if(p==='nebius') return 'Nebius'
+  if(p==='fireworks') return 'Fireworks AI'
   return p.charAt(0).toUpperCase() + p.slice(1)
 }
 function providerChartLabel(p){
   if(p==='v7') return 'V7 Go'
   if(p==='google') return 'Google DeepMind'
   if(p==='cerebras') return 'Cerebras'
+  if(p==='nebius') return 'Nebius'
+  if(p==='fireworks') return 'Fireworks AI'
   return p.charAt(0).toUpperCase() + p.slice(1)
 }
 function providerBadge(m){
   const p = RAW.model_providers?.[m] || 'unknown'
-  const cls = {'openrouter':'badge-blue','doubleword':'badge-yellow','v7':'badge-v7','google':'badge-green','cerebras':'badge-green'}[p]||'badge-gray'
+  const cls = {'openrouter':'badge-blue','doubleword':'badge-yellow','v7':'badge-v7','google':'badge-green','cerebras':'badge-green','nebius':'badge-orange','fireworks':'badge-orange'}[p]||'badge-gray'
   const label = providerLabel(m)
   return `<span class="badge ${cls}">${label}</span>`
 }

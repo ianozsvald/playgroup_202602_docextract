@@ -144,10 +144,31 @@ class TestFireworksClientShould:
         import providers.fireworks.client as llm_fireworks
 
         monkeypatch.delenv("FIREWORKS_API_KEY", raising=False)
+        monkeypatch.delenv("FIREWORK_API_KEY", raising=False)
 
         ### When / Then
         with pytest.raises(ValueError, match="FIREWORKS_API_KEY"):
             llm_fireworks._get_client()
+
+    def test_given_legacy_api_key_env_when_read_then_fallback_is_used(self, monkeypatch) -> None:
+        """
+        Scenario: Existing FIREWORK_API_KEY still works
+        Slice: fireworks-provider
+        Given FIREWORKS_API_KEY is unset and FIREWORK_API_KEY is set
+        When the API key is read
+        Then the legacy value is returned
+        """
+        ### Given
+        import providers.fireworks.client as llm_fireworks
+
+        monkeypatch.delenv("FIREWORKS_API_KEY", raising=False)
+        monkeypatch.setenv("FIREWORK_API_KEY", "legacy-key")
+
+        ### When
+        api_key = llm_fireworks._get_api_key()
+
+        ### Then
+        assert api_key == "legacy-key"
 
 
 class TestFireworksExtractorIntegrationShould:
@@ -205,3 +226,46 @@ class TestFireworksExtractorIntegrationShould:
 
         ### Then
         assert status == "skipped"
+
+    def test_given_error_row_when_retry_failed_then_only_that_row_is_recalled(self, tmp_path, monkeypatch) -> None:
+        """
+        Scenario: Fireworks --retry-failed keeps good rows
+        Slice: fireworks-provider
+        Given a Fireworks TSV with one filled row and one error row
+        When _run_fireworks is called with retry_failed=True
+        Then only the error row is sent to the API and the filled row is kept
+        """
+        ### Given
+        import extractor
+
+        data_dir = tmp_path / "data"
+        data_dir.mkdir()
+        (data_dir / "playgroup_dev_in.tsv").write_text(
+            "pdf1.pdf\tkeys\tocr1\tocr2\tocr3\tcombined1\n"
+            "pdf2.pdf\tkeys\tocr1\tocr2\tocr3\tcombined2\n"
+        )
+        out = data_dir / "playgroup_dev_extracted__fireworks__fireworks-glm-5p3-flash.tsv"
+        out.write_text("charity_number=1111111\nerror=Error code: 429\n")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(extractor, "IN_FILENAME", "data/playgroup_dev_in.tsv")
+        monkeypatch.setattr(extractor, "STATS_FILENAME", "data/extraction_stats.csv")
+        monkeypatch.setattr(extractor, "CALL_LOG_FILENAME", "data/extraction_call_log.csv")
+
+        mock_result = {
+            "text": '{"charity_number": "2222222"}',
+            "elapsed_secs": 0.4,
+            "prompt_tokens": 10,
+            "completion_tokens": 5,
+            "usage_available": True,
+        }
+
+        ### When
+        with patch("extractor.llm_fireworks.call_llm", return_value=mock_result) as call_llm:
+            status = extractor._run_fireworks("fireworks-glm-5p3-flash", retry_failed=True)
+
+        ### Then
+        assert status == "completed"
+        assert call_llm.call_count == 1
+        lines = out.read_text().splitlines()
+        assert lines[0] == "charity_number=1111111"
+        assert "2222222" in lines[1]
