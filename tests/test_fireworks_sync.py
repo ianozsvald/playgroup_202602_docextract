@@ -5,6 +5,8 @@ Scope: Fireworks model sync — extraction-only filter, registry keys, stub meta
 """
 
 from providers.fireworks.sync import (
+    _get_api_key,
+    append_stubs,
     get_account_id,
     is_extraction_model,
     make_stub,
@@ -146,6 +148,29 @@ class TestFireworksSyncShould:
         assert stub["model"] == "accounts/fireworks/models/glm-5p3-flash"
         assert stub["price_in"] == 0 and stub["price_out"] == 0
 
+    def test_given_missing_api_ctx_when_stub_built_then_conservative_fallback_is_used(self) -> None:
+        """
+        Scenario: Missing live contextLength still leaves truncation enabled
+        Slice: fireworks-provider
+        Given an API record with no usable context window
+        When a stub is built
+        Then ctx is the conservative 262144 fallback
+        """
+        ### Given
+        record = {
+            "id": "accounts/fireworks/models/qwen3p8-max",
+            "ctx": None,
+            "price_in": 0,
+            "price_out": 0,
+            "multimodal": True,
+        }
+
+        ### When
+        stub = make_stub(record)
+
+        ### Then
+        assert stub["ctx"] == 262144
+
     def test_given_legacy_account_env_when_read_then_fallback_is_used(self, monkeypatch) -> None:
         """
         Scenario: Existing FIREWORK_ACCOUNT_ID still works
@@ -163,3 +188,67 @@ class TestFireworksSyncShould:
 
         ### Then
         assert account_id == "legacy-account"
+
+    def test_given_legacy_api_key_env_when_read_then_fallback_is_used(self, monkeypatch) -> None:
+        """
+        Scenario: Existing FIREWORK_API_KEY still works for sync
+        Slice: fireworks-provider
+        Given FIREWORKS_API_KEY is unset and FIREWORK_API_KEY is set
+        When the sync API key is read
+        Then the legacy value is returned
+        """
+        ### Given
+        monkeypatch.delenv("FIREWORKS_API_KEY", raising=False)
+        monkeypatch.setenv("FIREWORK_API_KEY", "legacy-key")
+
+        ### When
+        api_key = _get_api_key()
+
+        ### Then
+        assert api_key == "legacy-key"
+
+    def test_given_both_api_key_envs_when_read_then_fireworks_api_key_is_preferred(self, monkeypatch) -> None:
+        """
+        Scenario: FIREWORKS_API_KEY wins when both names are set for sync
+        Slice: fireworks-provider
+        Given FIREWORKS_API_KEY and FIREWORK_API_KEY are both set
+        When the sync API key is read
+        Then the preferred FIREWORKS_API_KEY value is returned
+        """
+        ### Given
+        monkeypatch.setenv("FIREWORKS_API_KEY", "preferred-key")
+        monkeypatch.setenv("FIREWORK_API_KEY", "legacy-key")
+
+        ### When
+        api_key = _get_api_key()
+
+        ### Then
+        assert api_key == "preferred-key"
+
+    def test_given_populated_registry_file_when_stubs_appended_then_starter_entry_survives(self, tmp_path) -> None:
+        """
+        Scenario: Re-running the sync never removes or overwrites a hand-priced starter
+        Slice: fireworks-provider
+        Given a registry with a hand-priced fireworks-glm-5p3-flash entry
+        When a new model record is appended
+        Then the hand-priced entry keeps its price and the new stub is added
+        """
+        ### Given
+        path = tmp_path / "config_models_fireworks.py"
+        path.write_text(
+            "FIREWORKS_MODELS: dict[str, dict] = {\n"
+            '    "fireworks-glm-5p3-flash": {\n'
+            '        "model": "accounts/fireworks/models/glm-5p3-flash",\n'
+            '        "price_in": 0.10,\n'
+            "    },\n"
+            "}\n"
+        )
+
+        ### When
+        append_stubs(str(path), [{"id": "accounts/fireworks/models/qwen3-8b"}])
+
+        ### Then
+        namespace: dict = {}
+        exec(compile(path.read_text(), str(path), "exec"), namespace)
+        assert namespace["FIREWORKS_MODELS"]["fireworks-glm-5p3-flash"]["price_in"] == 0.10
+        assert "fireworks-qwen3-8b" in namespace["FIREWORKS_MODELS"]

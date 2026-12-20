@@ -9,7 +9,7 @@ Output: playground.html  (open in any browser, fully self-contained)
 import csv
 import json
 from pathlib import Path
-from utils import get_logger
+from utils import alias_slash_model_keys, get_logger
 
 log = get_logger("playground")
 
@@ -114,11 +114,8 @@ def load_model_meta() -> dict:
             "deprecation_reason": cfg.get("deprecation_reason", ""),
             "successor":  cfg.get("successor", ""),
         }
-    # TSV filenames use __ where V7 registry keys use / (e.g. v7-go-agent-v2__gpt4-1)
-    for short_name, block in list(meta.items()):
-        if short_name.startswith("v7-") and "/" in short_name:
-            alias = short_name.replace("/", "__", 1)
-            meta.setdefault(alias, block)
+    # TSV filenames use __ where registry keys use / (V7 and Nebius).
+    alias_slash_model_keys(meta)
 
     # Renamed models: inherit metadata from the current registry key
     for old_name, canonical in _MODEL_ALIASES.items():
@@ -165,7 +162,7 @@ def load_rate_limited_calls() -> dict[str, int]:
                 if not name:
                     continue
                 counts[name] = counts.get(name, 0) + 1
-    return counts
+    return alias_slash_model_keys(counts, drop_slash_keys=True)
 
 
 def load_extraction_stats() -> dict:
@@ -286,7 +283,7 @@ def load_extraction_stats() -> dict:
                         "estimated": True,
                     }
 
-    return stats
+    return alias_slash_model_keys(stats, drop_slash_keys=True)
 
 
 # ── Parsing ──────────────────────────────────────────────────────────────────
@@ -831,6 +828,27 @@ const RAW = /*__DATA__*/null;
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
+/** TSV ids use `__` where registry/CSV keys use `/` (Nebius, some V7 keys). */
+function aliasModelId(m){
+  if(m==null) return ''
+  const s = String(m)
+  if(s.includes('/')) return s.replaceAll('/', '__')
+  if(s.includes('__')) return s.replaceAll('__', '/')
+  return s
+}
+function lookupByModelId(map, m){
+  if(!map || m==null) return undefined
+  if(map[m] !== undefined) return map[m]
+  const alt = aliasModelId(m)
+  if(alt && alt !== m && map[alt] !== undefined) return map[alt]
+  return undefined
+}
+function statsFor(m){ return lookupByModelId(RAW.extraction_stats, m) }
+function metaFor(m){ return lookupByModelId(RAW.model_meta, m) }
+function f1For(m){ return lookupByModelId(RAW.f1_scores, m) }
+function providerFor(m){ return lookupByModelId(RAW.model_providers, m) || 'unknown' }
+function rateLimitedFor(m){ return lookupByModelId(RAW.rate_limited_calls, m) || 0 }
+
 function pct(n){ return (n*100).toFixed(1)+'%' }
 function hsl(v){ // 0→red, 0.5→yellow, 1→green
   const h = v < 0.5 ? v*120 : 60 + (v-0.5)*120;
@@ -855,6 +873,13 @@ function activeModels(){
 }
 function allModels(){
   return Object.keys(RAW.models)
+}
+function catalogModels(){
+  const names = new Set(allModels())
+  Object.keys(RAW.model_meta||{}).forEach(m=>{
+    if(!String(m).includes('/')) names.add(m)
+  })
+  return [...names]
 }
 /** Strip shared `agent__` prefix for display when all ids containing `__` agree (other ids stay full-length). */
 let _cachedModelDisplayPrefix = null
@@ -894,20 +919,20 @@ function tierBadgeCls(t){
   return {'free':'badge-gray','budget':'badge-blue','ultra-cheap':'badge-blue','standard':'badge-green','great-value':'badge-green','premium':'badge-yellow','v7':'badge-v7','other':'badge-gray'}[k]||'badge-gray'
 }
 function costTierBadge(m){
-  const t = RAW.model_meta?.[m]?.tier || 'unknown'
+  const t = metaFor(m)?.tier || 'unknown'
   return `<span class="badge ${tierBadgeCls(t)}">${tierLabel(t)}</span>`
 }
 function rateLimitBadge(m){
-  const n = RAW.rate_limited_calls?.[m] || 0
+  const n = rateLimitedFor(m)
   if(!n) return ''
   return ` <span class="badge badge-orange" title="Logged API calls that hit a rate limit (HTTP 429 / token quota). Source: extraction_call_log.csv">rate-limited ×${n}</span>`
 }
 function rateLimitTimeNote(m){
-  if(!RAW.rate_limited_calls?.[m]) return ''
+  if(!rateLimitedFor(m)) return ''
   return ` <span style="color:var(--orange);font-size:11px" title="Per-row time includes 429 retry waits, so it overstates model latency">incl. rate-limit waits</span>`
 }
 function providerLabel(m){
-  const p = RAW.model_providers?.[m] || 'unknown'
+  const p = providerFor(m)
   if(p==='v7') return 'V7 Go'
   if(p==='google') return 'Google DeepMind'
   if(p==='cerebras') return 'Cerebras'
@@ -924,9 +949,12 @@ function providerChartLabel(p){
   return p.charAt(0).toUpperCase() + p.slice(1)
 }
 function providerBadge(m){
-  const p = RAW.model_providers?.[m] || 'unknown'
+  const p = providerFor(m)
+  return providerBadgeForId(p)
+}
+function providerBadgeForId(p){
   const cls = {'openrouter':'badge-blue','doubleword':'badge-yellow','v7':'badge-v7','google':'badge-green','cerebras':'badge-green','nebius':'badge-orange','fireworks':'badge-orange'}[p]||'badge-gray'
-  const label = providerLabel(m)
+  const label = providerChartLabel(p)
   return `<span class="badge ${cls}">${label}</span>`
 }
 function allProviders(){
@@ -967,7 +995,7 @@ function sizeCategoryChartWrap(wrapId, nCategories, pxPer=18, minH=240){
   wrap.style.height = Math.max(minH, nCategories * pxPer) + 'px'
 }
 
-function f1Score(m){ return RAW.f1_scores?.[m]?.f1 || 0 }
+function f1Score(m){ return f1For(m)?.f1 || 0 }
 function bestF1(){
   return activeModels().reduce((best,m)=>Math.max(best, f1Score(m)), 0)
 }
@@ -993,7 +1021,7 @@ function renderRankings(){
   if(provSel.options.length <= 1){
     providers.forEach(p=>{
       const opt = document.createElement('option')
-      opt.value = p; opt.text = p === 'v7' ? 'V7 Go' : (p.charAt(0).toUpperCase() + p.slice(1))
+      opt.value = p; opt.text = providerChartLabel(p)
       provSel.appendChild(opt)
     })
   }
@@ -1016,11 +1044,11 @@ function rankRows(){
   const tierBudgets = {'free':['free'],'budget':['free','budget'],'ultra-cheap':['free','budget','ultra-cheap'],'standard':['free','budget','ultra-cheap','standard'],'great-value':['free','budget','ultra-cheap','standard','great-value']}
   let models = allModels()
   if(filter==='active') models = activeModels()
-  else if(tierBudgets[filter]) models = models.filter(m=>tierBudgets[filter].includes(RAW.model_meta?.[m]?.tier))
-  if(provFilter!=='all') models = models.filter(m=>(RAW.model_providers?.[m]||'unknown')===provFilter)
+  else if(tierBudgets[filter]) models = models.filter(m=>tierBudgets[filter].includes(metaFor(m)?.tier))
+  if(provFilter!=='all') models = models.filter(m=>providerFor(m)===provFilter)
   return models.map(m=>{
     const d = RAW.models[m]
-    const f1s = RAW.f1_scores?.[m] || {}
+    const f1s = f1For(m) || {}
     let correct=0,wrong=0,missing=0
     for(const f of Object.values(d.per_field)){
       correct+=f.correct; wrong+=f.wrong; missing+=f.missing
@@ -1059,7 +1087,7 @@ function renderRankTable(rows){
   </tr></thead><tbody>`
   rows.forEach((r,i)=>{
     const t = tier(r.f1)
-    const st = RAW.extraction_stats?.[r.m]
+    const st = statsFor(r.m)
     const fieldsStr = r.fields_total > 0 ? `${r.fields_found.toFixed(1)}/${r.fields_total.toFixed(0)}` : '—'
     html += `<tr>
       <td style="color:var(--muted)">${i+1}</td>
@@ -1137,7 +1165,7 @@ function renderProviderSummary(){
   rows.forEach(r=>{
     const fieldsStr = r.avgFT > 0 ? `${r.avgFF.toFixed(1)}/${r.avgFT.toFixed(0)} (${(100*r.avgFF/r.avgFT).toFixed(0)}%)` : '—'
     html += `<tr>
-      <td>${providerBadge(r.sampleModel)}</td>
+      <td>${providerBadgeForId(r.p)}</td>
       <td>${r.allCount}</td>
       <td style="color:var(--correct);font-weight:600">${r.activeCount}</td>
       <td style="color:${r.failed?'var(--red)':'var(--muted)'}">${r.failed}</td>
@@ -1168,7 +1196,7 @@ function renderProviderSummary(){
 /** Single source of truth for per-provider aggregates (Rankings summary + Provider Analysis). */
 function providerAggRows(){
   return allProviders().sort().map(p=>{
-    const models = allModels().filter(m=>(RAW.model_providers?.[m]||'unknown')===p)
+    const models = allModels().filter(m=>providerFor(m)===p)
     const active = models.filter(m=>f1Score(m)>0)
     const failed = models.length - active.length
     const avgF1 = active.length ? active.reduce((s,m)=>s+f1Score(m),0)/active.length : 0
@@ -1176,14 +1204,14 @@ function providerAggRows(){
       ? models.reduce((b,m)=>f1Score(m)>f1Score(b)?m:b, models[0])
       : ''
     const bestF1 = bestModel ? f1Score(bestModel) : 0
-    const avgFF = active.length ? active.reduce((s,m)=>s+(RAW.f1_scores?.[m]?.fields_found||0),0)/active.length : 0
-    const avgFT = active.length ? active.reduce((s,m)=>s+(RAW.f1_scores?.[m]?.fields_total||0),0)/active.length : 0
-    const times = active.map(m=>RAW.extraction_stats?.[m]?.total_elapsed_secs||0).filter(t=>t>0)
+    const avgFF = active.length ? active.reduce((s,m)=>s+(f1For(m)?.fields_found||0),0)/active.length : 0
+    const avgFT = active.length ? active.reduce((s,m)=>s+(f1For(m)?.fields_total||0),0)/active.length : 0
+    const times = active.map(m=>statsFor(m)?.total_elapsed_secs||0).filter(t=>t>0)
     const avgTime = times.length ? times.reduce((s,t)=>s+t,0)/times.length : 0
-    const allTimeEst = times.length>0 && active.every(m=>RAW.extraction_stats?.[m]?.estimated)
-    const costs = active.map(m=>RAW.extraction_stats?.[m]?.total_cost_usd||0).filter(c=>c>0)
+    const allTimeEst = times.length>0 && active.every(m=>statsFor(m)?.estimated)
+    const costs = active.map(m=>statsFor(m)?.total_cost_usd||0).filter(c=>c>0)
     const avgCost = costs.length ? costs.reduce((s,c)=>s+c,0)/costs.length : 0
-    const allCostEst = costs.length>0 && active.filter(m=>(RAW.extraction_stats?.[m]?.total_cost_usd||0)>0).every(m=>RAW.extraction_stats?.[m]?.estimated)
+    const allCostEst = costs.length>0 && active.filter(m=>(statsFor(m)?.total_cost_usd||0)>0).every(m=>statsFor(m)?.estimated)
     return {
       p, sampleModel: models[0]||'', allCount: models.length, activeCount: active.length, failed,
       avgF1, bestF1, bestModel, avgFF, avgFT, avgTime, allTimeEst, avgCost, allCostEst,
@@ -1608,7 +1636,7 @@ function renderRecommendations(){
   const relevantFields = usecase==='all' ? RAW.fields : RAW.field_groups[usecase]
   const budgetTiers = {'free':['free'],'budget':['free','budget'],'ultra-cheap':['free','budget','ultra-cheap'],'standard':['free','budget','ultra-cheap','standard'],'great-value':['free','budget','ultra-cheap','standard','great-value'],'premium':TIER_ORDER}
   const allowed = budget==='any' ? null : budgetTiers[budget]
-  const models = activeModels().filter(m=> !allowed || allowed.includes(RAW.model_meta?.[m]?.tier))
+  const models = activeModels().filter(m=> !allowed || allowed.includes(metaFor(m)?.tier))
 
   const scores = models.map(m=>{
     let correct=0, total=0
@@ -1644,7 +1672,7 @@ function renderRecommendations(){
 
   if(scores.length){
     const top = scores[0]
-    const bestFree = scores.find(r=>(RAW.model_meta?.[r.m]?.tier)==='free')
+    const bestFree = scores.find(r=>metaFor(r.m)?.tier==='free')
     html += `<div class="insight insight-tip" style="margin-top:16px">
       <strong>Recommended:</strong> <strong>${modelDisplayName(top.m)}</strong> (${costTierBadge(top.m)}) achieves ${pct(top.acc)} on the selected fields.
       ${scores[1] && scores[1].m!==top.m?`Runner-up: <strong>${modelDisplayName(scores[1].m)}</strong> at ${pct(scores[1].acc)}.`:''}
@@ -1730,9 +1758,9 @@ function renderProviderAnalysis(){
   const totalConfigured = Object.keys(RAW.model_meta||{}).length
   const totalRun = mods.length
   const totalActive = activeModels().length
-  const dwCount = mods.filter(m=>(RAW.model_providers?.[m]||'')==='doubleword').length
-  const orCount = mods.filter(m=>(RAW.model_providers?.[m]||'')==='openrouter').length
-  const v7Count = mods.filter(m=>(RAW.model_providers?.[m]||'')==='v7').length
+  const dwCount = mods.filter(m=>providerFor(m)==='doubleword').length
+  const orCount = mods.filter(m=>providerFor(m)==='openrouter').length
+  const v7Count = mods.filter(m=>providerFor(m)==='v7').length
   document.getElementById('provider-stats-bar').innerHTML = `
     <div class="stat-card"><div class="val">${providers.length}</div><div class="lbl">Providers</div></div>
     <div class="stat-card"><div class="val">${totalConfigured}</div><div class="lbl">Models configured</div></div>
@@ -1748,7 +1776,7 @@ function renderProviderAnalysis(){
   let pTbl = `<table><thead><tr><th>Provider</th><th>Active</th><th>Avg F1</th><th>Best F1</th><th>Best Model</th></tr></thead><tbody>`
   provData.forEach(d=>{
     pTbl += `<tr>
-      <td>${providerBadge(d.sampleModel)}</td>
+      <td>${providerBadgeForId(d.p)}</td>
       <td>${d.activeCount}</td>
       <td style="color:${hsl(d.avgF1)};font-weight:600">${d.avgF1.toFixed(3)}</td>
       <td style="color:${hsl(d.bestF1)};font-weight:600">${d.bestF1.toFixed(3)}</td>
@@ -1786,8 +1814,8 @@ function renderProviderAnalysis(){
     label: tierLabel(t),
     data: providers.map(p=>{
       return mods.filter(m=>{
-        if((RAW.model_providers?.[m]||'')!== p) return false
-        return providerChartTierBucket(RAW.model_meta?.[m]?.tier)=== t
+        if(providerFor(m)!== p) return false
+        return providerChartTierBucket(metaFor(m)?.tier)=== t
       }).length
     }),
     backgroundColor: tierColors[t],
@@ -1807,10 +1835,10 @@ function renderProviderAnalysis(){
 
   // Cost efficiency table
   const effModels = activeModels().filter(m=>{
-    const st = RAW.extraction_stats?.[m]
+    const st = statsFor(m)
     return st && st.total_cost_usd > 0
   }).map(m=>{
-    const st = RAW.extraction_stats[m]
+    const st = statsFor(m)
     const f1 = f1Score(m)
     const efficiency = st.total_cost_usd > 0 ? f1 / st.total_cost_usd : 0
     return {m, f1, cost: st.total_cost_usd, efficiency, estimated: st.estimated}
@@ -1835,17 +1863,17 @@ function renderProviderAnalysis(){
   // Modality breakdown
   let modHtml = `<table><thead><tr><th>Provider</th><th>Text-only</th><th>Multimodal</th><th>Text Avg F1</th><th>MM Avg F1</th><th>Modalities</th></tr></thead><tbody>`
   providers.forEach(p=>{
-    const pMods = mods.filter(m=>(RAW.model_providers?.[m]||'')=== p)
-    const textOnly = pMods.filter(m=>!RAW.model_meta?.[m]?.multimodal)
-    const mm = pMods.filter(m=>RAW.model_meta?.[m]?.multimodal)
+    const pMods = mods.filter(m=>providerFor(m)=== p)
+    const textOnly = pMods.filter(m=>!metaFor(m)?.multimodal)
+    const mm = pMods.filter(m=>metaFor(m)?.multimodal)
     const textActive = textOnly.filter(m=>f1Score(m)>0)
     const mmActive = mm.filter(m=>f1Score(m)>0)
     const textAvg = textActive.length ? textActive.reduce((s,m)=>s+f1Score(m),0)/textActive.length : 0
     const mmAvg = mmActive.length ? mmActive.reduce((s,m)=>s+f1Score(m),0)/mmActive.length : 0
     const allModalities = new Set()
-    pMods.forEach(m=>(RAW.model_meta?.[m]?.modalities||[]).forEach(mod=>allModalities.add(mod)))
+    pMods.forEach(m=>(metaFor(m)?.modalities||[]).forEach(mod=>allModalities.add(mod)))
     modHtml += `<tr>
-      <td>${providerBadge(pMods[0])}</td>
+      <td>${providerBadgeForId(p)}</td>
       <td>${textOnly.length} (${textActive.length} active)</td>
       <td>${mm.length} (${mmActive.length} active)</td>
       <td style="color:${hsl(textAvg)};font-weight:600">${textAvg?textAvg.toFixed(3):'—'}</td>
@@ -1861,7 +1889,7 @@ function renderProviderAnalysis(){
   if(catSel.options.length <= 1){
     providers.forEach(p=>{
       const opt = document.createElement('option')
-      opt.value = p; opt.text = p === 'v7' ? 'V7 Go' : (p.charAt(0).toUpperCase() + p.slice(1))
+      opt.value = p; opt.text = providerChartLabel(p)
       catSel.appendChild(opt)
     })
   }
@@ -1871,10 +1899,10 @@ function renderProviderAnalysis(){
 function renderModelCatalog(){
   const provFilter = document.getElementById('catalog-provider').value
   const statusFilter = document.getElementById('catalog-status').value
-  let models = allModels()
-  if(provFilter!=='all') models = models.filter(m=>(RAW.model_providers?.[m]||'')=== provFilter)
+  let models = catalogModels()
+  if(provFilter!=='all') models = models.filter(m=>providerFor(m)=== provFilter)
   if(statusFilter==='active') models = models.filter(m=>f1Score(m)>0)
-  else if(statusFilter==='failed') models = models.filter(m=>f1Score(m)===0)
+  else if(statusFilter==='failed') models = models.filter(m=>RAW.models?.[m] && f1Score(m)===0)
 
   // Sort by F1 desc
   models.sort((a,b)=>f1Score(b)-f1Score(a))
@@ -1885,7 +1913,7 @@ function renderModelCatalog(){
     <th>Price (in/out)</th><th>APIs</th><th>Description</th>
   </tr></thead><tbody>`
   models.forEach(m=>{
-    const meta = RAW.model_meta?.[m]||{}
+    const meta = metaFor(m)||{}
     const f1 = f1Score(m)
     const mods = (meta.modalities||[]).join(', ')
     const ctx = meta.ctx ? (meta.ctx>=1000000 ? (meta.ctx/1000000).toFixed(0)+'M' : (meta.ctx/1000).toFixed(0)+'K') : '—'
@@ -1904,7 +1932,7 @@ function renderModelCatalog(){
     html += `<tr>
       <td><strong>${modelDisplayName(m)}</strong>${flags?' <span class="badge badge-blue" style="font-size:9px">'+flags+'</span>':''}${depr}${deprReason}</td>
       <td>${providerBadge(m)}</td>
-      <td style="color:${hsl(f1)};font-weight:600">${f1?f1.toFixed(3):'<span style="color:var(--red)">0</span>'}</td>
+      <td style="color:${hsl(f1)};font-weight:600">${RAW.models?.[m] ? (f1?f1.toFixed(3):'<span style="color:var(--red)">0</span>') : '—'}</td>
       <td>${costTierBadge(m)}</td>
       <td style="font-size:11px">${mods||'—'}</td>
       <td style="font-size:12px">${ctx}</td>

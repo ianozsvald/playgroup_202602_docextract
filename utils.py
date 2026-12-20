@@ -26,6 +26,26 @@ def get_logger(name):
     return logger.bind(name=name)
 
 
+def filename_safe_model_name(name: str) -> str:
+    """Return the TSV-safe model id (`/` becomes `__`)."""
+    return name.replace("/", "__")
+
+
+def alias_slash_model_keys(mapping: dict, *, drop_slash_keys: bool = False) -> dict:
+    """Copy slash registry keys onto the TSV `__` names used by score/playground.
+
+    Extractor writes stats and call-log rows with the registry key, while TSV
+    filenames sanitise `/` to `__`. Lookups by TSV name need the alias.
+    """
+    for name, value in list(mapping.items()):
+        if "/" not in name:
+            continue
+        mapping.setdefault(filename_safe_model_name(name), value)
+        if drop_slash_keys:
+            mapping.pop(name, None)
+    return mapping
+
+
 def add_file_logger(filename, name_filter=None):
     """Add a file sink, optionally filtered to a specific logger name."""
     logger.add(
@@ -46,7 +66,7 @@ def sanitize_error_message(msg):
 
 
 # ── Shared helpers for sync chat-completion clients ──
-# OpenRouter, Google, Cerebras, and Nebius all use these primitives.
+# OpenRouter, Google, Cerebras, Nebius, and Fireworks all use these primitives.
 
 # Markers matched against lower-cased exception text. 400/404 stay non-retryable.
 SYNC_RETRY_MARKERS = (

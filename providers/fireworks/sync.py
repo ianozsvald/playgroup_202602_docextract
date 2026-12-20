@@ -238,6 +238,7 @@ def make_stub(record: dict | str) -> dict:
     price_in = record.get("price_in") or 0
     price_out = record.get("price_out") or 0
     priced = price_in > 0 or price_out > 0
+    ctx = record.get("ctx") or 262144
     return {
         "model": record["id"],
         "multimodal": multimodal,
@@ -245,7 +246,7 @@ def make_stub(record: dict | str) -> dict:
         "tier": "unknown",
         "price_in": price_in,
         "price_out": price_out,
-        "ctx": record.get("ctx"),
+        "ctx": ctx,
         "thinking_level": None,
         "notes": (
             "Auto-added from Fireworks API; pricing copied from serverlessModes"

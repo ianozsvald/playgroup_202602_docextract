@@ -22,9 +22,9 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-import utils
-from providers.fireworks.models import FIREWORKS_MODELS
-from utils import add_file_logger, get_logger
+import utils  # noqa: E402
+from providers.fireworks.models import FIREWORKS_MODELS  # noqa: E402
+from utils import add_file_logger, get_logger  # noqa: E402
 
 logger = get_logger(__name__)
 add_file_logger("logs/llm_fireworks_calls.log", name_filter=__name__)

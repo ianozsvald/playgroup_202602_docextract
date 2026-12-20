@@ -9,7 +9,7 @@ New stubs are appended by `python -m providers.fireworks.sync --write`.
 Existing entries are never overwritten or removed by the sync; edit pricing and
 tier by hand once confirmed at https://fireworks.ai/models. Pricing is USD per 1M tokens.
 
-Requires FIREWORKS_API_KEY in the environment or .env.
+Requires FIREWORKS_API_KEY in the environment or .env. FIREWORK_API_KEY is accepted as a fallback.
 """
 
 FIREWORKS_MODELS: dict[str, dict] = {
@@ -218,9 +218,9 @@ FIREWORKS_MODELS: dict[str, dict] = {
         "tier": 'unknown',
         "price_in": 0,
         "price_out": 0,
-        "ctx": None,
+        "ctx": 262144,
         "thinking_level": None,
-        "notes": 'Auto-added from Fireworks API; pricing and context to be confirmed',
+        "notes": 'Auto-added from Fireworks API; pricing to be confirmed. Live catalog had no contextLength (contextLength=0); ctx set to conservative fallback 262144.',
     },
     "fireworks-qwen4-max": {
         "model": 'accounts/fireworks/models/qwen4-max',
