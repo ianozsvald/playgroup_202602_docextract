@@ -2682,6 +2682,8 @@ async def main():
         _print_provider_plan("cerebras", cerebras_models)
     if nebius_models:
         _print_provider_plan("nebius", nebius_models)
+    if fireworks_models:
+        _print_provider_plan("fireworks", fireworks_models)
 
     all_statuses = {}  # (provider, model) -> status
 
@@ -2720,6 +2722,15 @@ async def main():
         for model_short_name in nebius_models:
             status = _run_nebius(model_short_name, retry_failed=args.retry_failed)
             all_statuses[("nebius", model_short_name)] = status or "failed"
+
+    # Run Fireworks models sequentially (sync, one row at a time)
+    if fireworks_models:
+        log.info("-" * 60)
+        log.info("Starting Fireworks ({} models)", len(fireworks_models))
+        log.info("-" * 60)
+        for model_short_name in fireworks_models:
+            status = _run_fireworks(model_short_name, retry_failed=args.retry_failed)
+            all_statuses[("fireworks", model_short_name)] = status or "failed"
 
     # Run Doubleword models — either full run or retry-failed-rows only
     if dw_models:
