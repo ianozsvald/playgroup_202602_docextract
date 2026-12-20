@@ -2629,7 +2629,10 @@ async def main():
     elif args.all_nebius:
         models_to_run = list(NEBIUS_MODELS)
     elif args.all_fireworks:
-        models_to_run = list(FIREWORKS_MODELS)
+        models_to_run = [
+            k for k, v in FIREWORKS_MODELS.items()
+            if not v.get("notes", "").startswith("UNSUPPORTED:")
+        ]
     else:
         models_to_run = list(ALL_MODELS)           # includes potentially_deprecated
 

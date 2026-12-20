@@ -400,3 +400,28 @@ class TestFireworksExtractorIntegrationShould:
         lines = out.read_text().splitlines()
         assert lines[0] == "charity_number=1111111"
         assert "2222222" in lines[1]
+
+
+class TestFireworksRegistryShould:
+    """Tests for FIREWORKS_MODELS registry filtering behaviour."""
+
+    def test_given_rune_registry_entry_when_filtering_unsupported_then_it_is_excluded(self) -> None:
+        """
+        Scenario: rune is a decision-model endpoint that rejects /v1/chat/completions
+        Slice: fireworks-provider
+        Given the FIREWORKS_MODELS registry contains a rune entry marked UNSUPPORTED
+        When the --all-fireworks selection filter is applied
+        Then rune is not in the included list and all other models are
+        """
+        from providers.fireworks.models import FIREWORKS_MODELS
+
+        ### Given / When
+        included = [k for k, v in FIREWORKS_MODELS.items()
+                    if not v.get("notes", "").startswith("UNSUPPORTED:")]
+        excluded = [k for k, v in FIREWORKS_MODELS.items()
+                    if v.get("notes", "").startswith("UNSUPPORTED:")]
+
+        ### Then
+        assert "fireworks-rune" in excluded
+        assert "fireworks-rune" not in included
+        assert len(included) == len(FIREWORKS_MODELS) - len(excluded)
