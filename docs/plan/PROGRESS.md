@@ -7,7 +7,7 @@
 | 1 | [slice-1-gemini-api-client-and-registry.md](slice-1-gemini-api-client-and-registry.md) | Must | ✅ PASSED | 2026-10-31 | 2026-10-31 | ~50 min |
 | 2 | [slice-2-extractor-google-backend-integration.md](slice-2-extractor-google-backend-integration.md) | Must | ✅ PASSED | 2026-10-31 | 2026-10-31 | ~25 min |
 | 3 | [slice-3-scoring-playground-and-documentation.md](slice-3-scoring-playground-and-documentation.md) | Should | ✅ PASSED | 2026-10-31 | 2026-10-31 | ~25 min |
-| 4 | [slice-4-google-model-sync.md](slice-4-google-model-sync.md) | Should | 🔀 ON BRANCH | 2026-12-20 | — | ~25 min |
+| 4 | [slice-4-google-model-sync.md](slice-4-google-model-sync.md) | Should | on main · gates pending | 2026-12-20 | — | ~25 min |
 
 **Status Legend**: `📋 PLANNED · 🔨 IN PROGRESS · ✅ PASSED · 🔀 ON BRANCH · 🔴 BLOCKED · 📦 DEFERRED`
 
@@ -45,4 +45,5 @@ Do not edit manually — skills append rows automatically.
 | 2026-12-20 | slice/fireworks-provider | sync-docs | 4 | APPLIED | Synced remaining README/CLAUDE/QUICKSTART/workflow/invariants drift for shared sync retry, Fireworks backend, and `--all-fireworks` |
 | 2026-12-20 | slice/fireworks-provider | sync-docs | 4 | APPLIED | Closed leftover Fireworks stub, slash-id, and account-id fallback drift in README/CLAUDE/workflow/invariants |
 | 2026-12-20 | slice/fireworks-provider | sync-docs | 4 | APPLIED | Synced 22-key Fireworks registry and inference-alias / non-serverless skip rules in README/CLAUDE/QUICKSTART/workflow/invariants |
+| 2026-12-20 | main | sync-docs | 4 | APPLIED | Synced Google 404/abort, Argon launch-window end, skip-list, and slice-4 on-main status; Key Findings still match score.py 166-run snapshot |
 

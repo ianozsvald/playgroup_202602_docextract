@@ -134,7 +134,7 @@ Route:
 - **1** → `python extractor.py --all-doubleword` (or specific model keys)
 - **2** → `python extractor.py --all-openrouter` (or specific model keys)
 - **3** → `python extractor.py --all-v7`
-- **4** → `python extractor.py --all-google` (includes unpriced Google stubs)
+- **4** → `python extractor.py --all-google` (includes unpriced Google stubs). Skip current 404 keys first; an all-error model stops the remaining Google loop.
 - **5** → `python extractor.py --all-cerebras`
 - **6** → `python extractor.py --all-nebius`
 - **7** → `python extractor.py --all-fireworks` (includes unpriced Fireworks stubs)
@@ -189,7 +189,7 @@ Route:
 | Run all Doubleword models | `python extractor.py --all-doubleword` |
 | Run all OpenRouter models | `python extractor.py --all-openrouter` |
 | Run all V7 Go models | `python extractor.py --all-v7` |
-| Run all Google DeepMind models | `python extractor.py --all-google` |
+| Run all Google DeepMind models | `python extractor.py --all-google` (skip current 404 keys first) |
 | Run all Cerebras models | `python extractor.py --all-cerebras` |
 | Run all Nebius models | `python extractor.py --all-nebius` |
 | Run all Fireworks models | `python extractor.py --all-fireworks` |
@@ -487,6 +487,17 @@ To re-run a model, delete its TSV first.
   live 429s show a hard local quota.
 - **`--retry-failed` re-calls error and blank TSV rows** and keeps filled rows. Use it after a run
   completes, not in a tight loop. Doubleword and V7 still use failed-row manifests.
+
+### Google DeepMind
+
+- **Current 404s on this key:** `gemini-4-argon`, `gemini-2.5-pro`, `gemini-2.5-flash`, and
+  `gemini-2.5-flash-lite`. Existing Argon TSVs stay scored as historical runs.
+- **`--all-google` can abort early.** `_run_google` raises when a model produces no usable rows, and
+  that error is not caught in `main()`. Deprecated 2.5 keys sit ahead of the unpriced stubs, so a bare
+  `--all-google` currently stops before those stubs run. Pass the callable stub keys explicitly.
+- **Some stub ids route.** Live probes on 2026-12-20 returned successor `modelVersion`s for
+  `gemini-flash-latest`, `gemini-pro-latest`, `gemini-flash-lite-latest`, `gemini-3.5-flash`,
+  `gemini-3.7-flash`, `gemini-3.1-flash-lite-preview`, and `gemini-4-helium`.
 
 ### Cerebras
 

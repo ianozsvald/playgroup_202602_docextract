@@ -50,7 +50,7 @@ python extractor.py
 python extractor.py --all-openrouter
 python extractor.py --all-doubleword
 python extractor.py --all-v7
-python extractor.py --all-google   # includes 18 unpriced extraction stubs
+python extractor.py --all-google   # includes 18 unpriced extraction stubs; skip current 404 keys or the loop stops on the first all-error model
 python extractor.py --all-cerebras
 python extractor.py --all-nebius
 python extractor.py --all-fireworks   # includes all 22 currently unpriced Fireworks keys
@@ -272,7 +272,7 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/v7/client.py` | V7 Go entity API client (async: create entity per row or Go Agent v2 flow with PDF upload) |
 | `providers/google/client.py` | Google DeepMind Gemini API client (sync per-row via OpenAI-compatible endpoint; requires `GOOGLE_API_KEY` or `GEMINI_API_KEY`) |
 | `providers/google/models.py` | Google DeepMind model registry — 32 entries prefixed `google-*` (12 previously scored active + 2 deprecated + 18 unpriced extraction stubs from live API sync). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`; `None` = no thinking config passed. |
-| `providers/google/sync.py` | `--probe` lists live generateContent ids; default dry-run shows extraction models not yet in the registry; `--write` appends stubs (never removes). Skips TTS/image/music/agent ids and API ids already mapped under another key. |
+| `providers/google/sync.py` | `--probe` lists live generateContent ids; default dry-run shows extraction models not yet in the registry; `--write` appends stubs (never removes). Skips TTS/image/music/robotics/agent and other specialty ids (`nano-banana`, `lyria`, `computer-use`, `transcribe`, `antigravity`, `deep-research`, `customtools`, `omni`) and API ids already mapped under another key. |
 | `providers/cerebras/client.py` | Cerebras API client (sync per-row, OpenAI-compatible at `https://api.cerebras.ai/v1`); requires `CEREBRAS_API_KEY` |
 | `providers/cerebras/models.py` | Cerebras model registry, `cerebras-*` keys. Developer tier exposes 2 models: `gpt-oss-120b` (text, $0.35/$0.75/M, standard) and `qwen-3.8-27b` (vision+text, $0.99/$1.49/M, premium). New stubs added by `python -m providers.cerebras.sync --write` start at price 0 / tier unknown until confirmed. |
 | `providers/cerebras/sync.py` | `--probe` lists live Cerebras model ids; `--write` appends stubs for new ids (never removes entries) |
@@ -386,4 +386,5 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Hardest fields** (even top models struggle): `income_annually_in_british_pounds`, `spending_annually_in_british_pounds`
 - **Google key preference**: client and sync read `GOOGLE_API_KEY` first, then `GEMINI_API_KEY`. A stale fallback key can 401 while a current `GOOGLE_API_KEY` still works.
 - **Google stubs**: `--all-google` and default `python extractor.py` include the 18 unpriced extraction stubs. Fill prices/tiers before treating those runs as costed.
+- **Google 404 / abort**: this project's key currently 404s `gemini-4-argon`, `gemini-2.5-pro`, `gemini-2.5-flash`, and `gemini-2.5-flash-lite`. `_run_google` raises when a model produces no usable rows, and `main()` does not catch that error, so `--all-google` and default `python extractor.py` stop before later Google stubs and later backends. Existing Argon TSVs remain scored historical runs. Prefer `google-gemini-3.8-flash` for a live smoke extraction.
 - **Fireworks stubs**: `--all-fireworks` and default `python extractor.py` include all 22 currently unpriced Fireworks keys. Fill prices/tiers before treating those runs as costed. Stubs copy catalog `contextLength` or inference `context_length` when present; otherwise `ctx` falls back to 262144.

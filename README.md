@@ -163,7 +163,7 @@ google       google-gemini-3.8-flash   text     11  0.944  0.975   0.915   77.8/
 
 *(Example `v7` row: F1 / time / cost come from your runs; cost prints as `-` until you set pricing in `providers/v7/models.py` — see [V7 Go — Timing and cost](#v7-go--timing-and-cost).)*
 
-> **To update results:** run `python extractor.py` to extract with any new/missing models, then `python score.py` to regenerate the leaderboard. Regenerate the playground HTML with `python playground.py` (or `uv run python playground.py`).
+> **To update results:** run `python extractor.py` to extract with any new/missing models, then `python score.py` to regenerate the leaderboard. A full run currently stops in the Google loop if a 404 key such as `google-gemini-2.5-pro` produces no usable rows, so skip those keys before expecting later backends to run. Regenerate the playground HTML with `python playground.py` (or `uv run python playground.py`).
 
 ---
 
@@ -236,9 +236,12 @@ python extractor.py gemini-3.8-flash dw-qwen3-14b v7-go-agent-v2/claude-sonnet
 python extractor.py --all-doubleword --completion-window 24h
 
 # One Google DeepMind model (registry key google-*)
-python extractor.py google-gemini-4-argon
+# Prefer a currently callable key. google-gemini-4-argon now 404s for this project's key.
+python extractor.py google-gemini-3.8-flash
 
 # All Google DeepMind models (includes 18 unpriced extraction stubs)
+# Skip 404 keys first: --all-google currently stops when google-gemini-2.5-pro
+# returns no usable rows, so later stubs never run.
 python extractor.py --all-google
 
 # Refresh Google registry from the live Gemini API (extraction/chat models only)
@@ -377,7 +380,7 @@ python score.py data/playgroup_dev_extracted__v7__v7-go-agent-v2__claude-sonnet.
 | `extraction_and_prompt_example.py` | Simple single-model extraction loop, good for prompt experiments. |
 | `extractor.py` | Unified extraction runner. Auto-detects backend from registries (`DOUBLEWORD_MODELS`, `V7_MODELS`, `OPENROUTER_MODELS`, `GOOGLE_MODELS`, `CEREBRAS_MODELS`, `NEBIUS_MODELS`, `FIREWORKS_MODELS`). At startup (for DW runs) auto-adds new DW API models as stubs; full docs pricing sync still disabled (`SKIP_DOUBLEWORD_SYNC=1`). Doubleword and V7 use async polling with checkpoint/resume; OpenRouter, Google, Cerebras, Nebius, and Fireworks are sync per row. Graceful Ctrl-C preserves checkpoints. Truncates OCR text to model context window (conservative 3 chars/token estimate). Doubleword: downloads DW error files for pre-processing rejections. Flags: `--completion-window`, `--all-doubleword`, `--all-openrouter`, `--all-v7`, `--v7-agent-template`, `--all-google`, `--all-cerebras`, `--all-nebius`, `--all-fireworks`, `--retry-failed`. |
 | `providers/google/client.py` | LLM client for Google DeepMind Gemini API (synchronous, OpenAI-compatible endpoint). Requires `GOOGLE_API_KEY` (or `GEMINI_API_KEY`). Handles retries, usage tracking, and `<think>` block stripping for reasoning models. |
-| `providers/google/models.py` | Google DeepMind model registry — 32 entries (12 previously scored active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated → 3.1-pro / 3.8-flash; 18 unpriced extraction stubs). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`. Prices are USD/M from [ai.google.dev/gemini-api/docs/pricing](https://ai.google.dev/gemini-api/docs/pricing). |
+| `providers/google/models.py` | Google DeepMind model registry — 32 entries (12 previously scored active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated → 3.1-pro / 3.8-flash; 18 unpriced extraction stubs). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`. Registry prices were last set from [ai.google.dev/gemini-api/docs/pricing](https://ai.google.dev/gemini-api/docs/pricing) on 2026-10-31. |
 | `providers/google/sync.py` | Lists live Gemini `generateContent` models and appends stubs for new extraction/chat ids. Skips TTS, image, music, robotics, agents, and API ids already mapped under another registry key. |
 | `providers/doubleword/sync.py` | Syncs Doubleword model data. **New-model auto-add**: called by `extractor.py` at startup with `write=True` — appends stubs for API models not yet in config. **Full docs pricing sync**: disabled by default (`SKIP_DOUBLEWORD_SYNC=1`) because docs identifiers don't match batch API. Run standalone to reset to docs version. Run with `--diff` for dry-run new/gone report (no file writes); `--probe-api` to dump raw API model list. |
 | `python -m providers.v7.sync` | Fetches the current V7 Go project + property list from the API and refreshes `providers/v7/agent_v2_template.json` when the normalized JSON differs (stable ordering, tool placeholders for non-manual fields). Uses the same env vars as `providers/v7/client.py`. |
@@ -441,21 +444,21 @@ To list keys from the shell: `python -c "from providers.v7.models import V7_MODE
 
 #### Google DeepMind (`providers/google/models.py`)
 
-Prefixed with `google-`. **32** entries accessed directly via the Gemini API (Google AI Studio): 12 previously scored active models, 2 deprecated, and 18 unpriced extraction stubs added by `python -m providers.google.sync --write`. Requires `GOOGLE_API_KEY` (or `GEMINI_API_KEY` if `GOOGLE_API_KEY` is unset) in `.env`. Runs are synchronous (one request per row), same as OpenRouter. Prices are USD/M from the [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing). New stubs stay at price 0 until confirmed. Specialty live ids (TTS, image generation, music, robotics, agents) are not added. `--all-google` runs every registry key, including those stubs. If Google calls return HTTP 401, set a current `GOOGLE_API_KEY`; `GEMINI_API_KEY` is used only when `GOOGLE_API_KEY` is unset.
+Prefixed with `google-`. **32** entries accessed directly via the Gemini API (Google AI Studio): 12 previously scored active models, 2 deprecated, and 18 unpriced extraction stubs added by `python -m providers.google.sync --write`. Requires `GOOGLE_API_KEY` (or `GEMINI_API_KEY` if `GOOGLE_API_KEY` is unset) in `.env`. Runs are synchronous (one request per row), same as OpenRouter. Registry prices were last set from the [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing) on 2026-10-31; confirm live rates before costing new runs. New stubs stay at price 0 until confirmed. Specialty live ids (TTS, image generation, music, robotics, agents) are not added. `--all-google` runs every registry key, including those stubs. A model that returns no usable rows raises and stops the remaining Google loop, so skip current 404 keys (`google-gemini-2.5-pro`, `google-gemini-2.5-flash`, `google-gemini-2.5-flash-lite`, and `google-gemini-4-argon`) before a full Google sweep. If Google calls return HTTP 401, set a current `GOOGLE_API_KEY`; `GEMINI_API_KEY` is used only when `GOOGLE_API_KEY` is unset.
 
 Each active model has a **baseline** entry (no thinking config) plus **three thinking-level sweep variants** (`-think-low`, `-think-medium`, `-think-high`). The `thinking_level` field is passed as `reasoning_effort="low"|"medium"|"high"` directly to `chat.completions.create` via the OpenAI-compat endpoint; `None` = no thinking config (API default).
 
 | Tier | Key | Notes |
 |------|-----|-------|
-| `flagship` | `google-gemini-4-argon` | Frontier reasoning model, 1M ctx; launch price until 2026-11-30 |
-| `flagship` | `google-gemini-4-argon-think-{low,medium,high}` | Thinking-level sweep variants |
-| `pro` | `google-gemini-3.1-pro` | Pro thinking model (`gemini-3.1-pro-preview`), 1M ctx |
+| `flagship` | `google-gemini-4-argon` | Historical scored runs remain. Launch window ended 2026-11-30. This project's key currently 404s; successor id is `gemini-4-carbon`. |
+| `flagship` | `google-gemini-4-argon-think-{low,medium,high}` | Historical thinking-level sweep variants; same 404 as the Argon baseline on this key |
+| `pro` | `google-gemini-3.1-pro` | Pro thinking model (`gemini-3.1-pro-preview`), 1M ctx. Registry still stores the 2026-10-31 placeholder `$1.25 / $10.00`. |
 | `pro` | `google-gemini-3.1-pro-think-{low,medium,high}` | Thinking-level sweep variants |
-| `flash` | `google-gemini-3.8-flash` | High-speed flash model, 1M ctx |
+| `flash` | `google-gemini-3.8-flash` | High-speed flash model, 1M ctx. Callable on this key; intro price `$0.75 / $3.75` through 2026-12-31. |
 | `flash` | `google-gemini-3.8-flash-think-{low,medium,high}` | Thinking-level sweep variants |
 | `pro` | `google-gemini-2.5-pro` | ⚠️ Deprecated (404) — use `google-gemini-3.1-pro` |
 | `flash` | `google-gemini-2.5-flash` | ⚠️ Deprecated (404) — use `google-gemini-3.8-flash` |
-| `unknown` | 18 extraction stubs (`google-gemini-3.5-flash`, `google-gemini-4-neon`, `google-gemma-4-31b-it`, …) | Added from live API; price 0 until confirmed. Not scored yet. |
+| `unknown` | 18 extraction stubs (`google-gemini-3.5-flash`, `google-gemini-4-neon`, `google-gemma-4-31b-it`, …) | Added from live API; price 0 until confirmed. Not scored yet. `google-gemini-2.5-flash-lite` currently 404s on this key. Some aliases route (`gemini-flash-latest` → `gemini-3.8-flash`, `gemini-3.5-flash` → `gemini-3.6-flash`, `gemini-3.7-flash` → `gemini-3.8-flash`). |
 
 #### Cerebras (`providers/cerebras/models.py`)
 

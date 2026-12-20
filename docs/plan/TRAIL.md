@@ -51,7 +51,7 @@ duration:
 | 1 | [slice-1-gemini-api-client-and-registry.md](slice-1-gemini-api-client-and-registry.md) | Gemini API Client and Model Registry | Must | ✅ | none | — | ~3 min |
 | 2 | [slice-2-extractor-google-backend-integration.md](slice-2-extractor-google-backend-integration.md) | Extractor Google Backend Integration | Must | ✅ | 1 | — | ~3 min |
 | 3 | [slice-3-scoring-playground-and-documentation.md](slice-3-scoring-playground-and-documentation.md) | Scoring, Playground and Documentation | Should | ✅ | 2 | — | ~3 min |
-| 4 | [slice-4-google-model-sync.md](slice-4-google-model-sync.md) | Google Provider Integration — Model Sync | Should | 🔀 | 3 | — | ~5 min |
+| 4 | [slice-4-google-model-sync.md](slice-4-google-model-sync.md) | Google Provider Integration — Model Sync | Should | on main · gates pending | 3 | — | ~5 min |
 
 ## Supporting Artifacts
 | File | Status |
