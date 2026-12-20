@@ -8,7 +8,7 @@ This is a **multi-model LLM benchmark** that extracts structured fields from UK 
 - **OpenRouter** (39 models, sync)
 - **Doubleword Batch API** (44 registry entries, 22 confirmed-active as of 2026-12-17, async with checkpoints)
 - **V7 Go** (32 models, async entity API with checkpoints)
-- **Google DeepMind** (43+ registry keys: 22 scored active, 2 deprecated, additional omni/gemma stubs; sync)
+- **Google DeepMind** (43+ registry keys: 29 scored active, 2 deprecated, additional omni/gemma stubs; sync)
 - **Cerebras** (2 models, sync)
 - **Nebius Token Factory** (24 registry entries, sync)
 - **Fireworks AI** (22 registry keys, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 21 live-sync stubs; sync)
@@ -160,7 +160,7 @@ All backends share a common interface in `extractor.py` but have different execu
 | `providers/openrouter/models.py` | OpenRouter | ❌ Manual | 39 |
 | `providers/doubleword/models.py` | Doubleword | ⚠️ **Partial** (new-model stubs auto-added; pricing manual) | 44 |
 | `providers/v7/models.py` | V7 Go | ❌ Manual | 32 |
-| `providers/google/models.py` | Google DeepMind | ⚠️ Manual trigger (`python -m providers.google.sync --write` appends extraction stubs; never removes) | 43+ (22 scored active + 2 deprecated + omni/gemma and additional stubs) |
+| `providers/google/models.py` | Google DeepMind | ⚠️ Manual trigger (`python -m providers.google.sync --write` appends extraction stubs; never removes) | 43+ (29 scored active + 2 deprecated + additional stubs) |
 | `providers/cerebras/models.py` | Cerebras | ⚠️ Manual trigger (`python -m providers.cerebras.sync --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
 | `providers/nebius/models.py` | Nebius Token Factory | ⚠️ Manual trigger (`python -m providers.nebius.sync --write` appends stubs; never removes) | 24 (all stubs; prices 0 until set manually) |
 | `providers/fireworks/models.py` | Fireworks AI | ⚠️ Manual trigger (`python -m providers.fireworks.sync --write` appends stubs; never removes) | 22 (all currently unpriced: starter `fireworks-glm-5p3-flash` + 21 live-sync stubs) |
@@ -271,7 +271,7 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/doubleword/client.py` | Doubleword Batch API client (async batch: submit → poll → download) |
 | `providers/v7/client.py` | V7 Go entity API client (async: create entity per row or Go Agent v2 flow with PDF upload) |
 | `providers/google/client.py` | Google DeepMind Gemini API client (sync per-row via OpenAI-compatible endpoint; requires `GOOGLE_API_KEY` or `GEMINI_API_KEY`). Per-model TPM pacing via `GOOGLE_TPM_BUDGET` (default 15 000 input tokens/min; 0 disables). |
-| `providers/google/models.py` | Google DeepMind model registry — 43+ entries prefixed `google-*` (22 scored active + 2 deprecated + omni/gemma and additional stubs). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`; `None` = no thinking config passed. |
+| `providers/google/models.py` | Google DeepMind model registry — 43+ entries prefixed `google-*` (29 scored active + 2 deprecated + additional stubs). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`; `None` = no thinking config passed. |
 | `providers/google/sync.py` | `--probe` lists live generateContent ids; default dry-run shows extraction models not yet in the registry; `--write` appends stubs (never removes). Skips TTS/image/music/robotics/agent and other specialty ids (`nano-banana`, `lyria`, `computer-use`, `transcribe`, `antigravity`, `deep-research`, `customtools`, `omni`) and API ids already mapped under another key. |
 | `providers/cerebras/client.py` | Cerebras API client (sync per-row, OpenAI-compatible at `https://api.cerebras.ai/v1`); requires `CEREBRAS_API_KEY` |
 | `providers/cerebras/models.py` | Cerebras model registry, `cerebras-*` keys. Developer tier exposes 2 models: `gpt-oss-120b` (text, $0.35/$0.75/M, standard) and `qwen-3.8-27b` (vision+text, $0.99/$1.49/M, premium). New stubs added by `python -m providers.cerebras.sync --write` start at price 0 / tier unknown until confirmed. |
