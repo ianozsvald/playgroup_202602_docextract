@@ -1,0 +1,207 @@
+"""
+Author: Auto
+Created: 2026-12-20
+Scope: Unit tests for the Fireworks AI provider: registry, API client, extractor wiring,
+       and model sync filters.
+"""
+
+import importlib
+import os
+import subprocess
+import sys
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, PROJECT_ROOT)
+
+
+def _fake_chat_response(
+    text: str,
+    prompt_tokens: int = 10,
+    completion_tokens: int = 5,
+    reasoning_content: str | None = None,
+) -> SimpleNamespace:
+    """Minimal stand-in for an OpenAI chat completion response."""
+    return SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content=text, reasoning_content=reasoning_content)
+            )
+        ],
+        usage=SimpleNamespace(prompt_tokens=prompt_tokens, completion_tokens=completion_tokens),
+    )
+
+
+class TestFireworksRegistryShould:
+    """Verifies the starter Fireworks registry shape."""
+
+    def test_given_registry_when_loaded_then_smoke_model_is_present(self) -> None:
+        """
+        Scenario: Starter registry includes the quickstart smoke model
+        Slice: fireworks-provider
+        Given providers.fireworks.models
+        When FIREWORKS_MODELS is loaded
+        Then fireworks-glm-5p3-flash maps to the full Fireworks resource name
+        """
+        ### Given
+        from providers.fireworks.models import FIREWORKS_MODELS
+
+        ### When
+        entry = FIREWORKS_MODELS["fireworks-glm-5p3-flash"]
+
+        ### Then
+        assert entry["model"] == "accounts/fireworks/models/glm-5p3-flash"
+        assert all(key.startswith("fireworks-") for key in FIREWORKS_MODELS)
+
+
+class TestFireworksClientShould:
+    """Verifies the Fireworks API client's request and response handling."""
+
+    def test_given_registry_key_when_resolved_then_full_api_id_is_sent(self) -> None:
+        """
+        Scenario: Registry key maps to the Fireworks resource name
+        Slice: fireworks-provider
+        Given the registry key fireworks-glm-5p3-flash
+        When the API model is resolved
+        Then accounts/fireworks/models/glm-5p3-flash is returned
+        """
+        ### Given
+        import providers.fireworks.client as llm_fireworks
+
+        ### When
+        api_model = llm_fireworks._resolve_api_model("fireworks-glm-5p3-flash")
+
+        ### Then
+        assert api_model == "accounts/fireworks/models/glm-5p3-flash"
+
+    def test_given_model_response_when_called_then_text_and_usage_are_returned(self, monkeypatch) -> None:
+        """
+        Scenario: A successful call returns extracted JSON and token counts
+        Slice: fireworks-provider
+        Given a mocked Fireworks client that answers with a fenced JSON block
+        When call_llm runs
+        Then the fenced content is extracted and token counts are read from usage
+        """
+        ### Given
+        import providers.fireworks.client as llm_fireworks
+
+        monkeypatch.setenv("FIREWORKS_API_KEY", "test-key")
+        client = MagicMock()
+        client.chat.completions.create.return_value = _fake_chat_response(
+            '```\n{"charity_number": "1132766"}\n```', prompt_tokens=42, completion_tokens=7
+        )
+
+        ### When
+        with patch.object(llm_fireworks, "_get_client", return_value=client):
+            result = llm_fireworks.call_llm("fireworks-glm-5p3-flash", "PROMPT ", "doc text")
+
+        ### Then
+        assert '"1132766"' in result["text"]
+        assert result["prompt_tokens"] == 42
+        assert result["completion_tokens"] == 7
+        assert (
+            client.chat.completions.create.call_args.kwargs["model"]
+            == "accounts/fireworks/models/glm-5p3-flash"
+        )
+
+    def test_given_empty_content_when_called_then_reasoning_content_is_used(self, monkeypatch) -> None:
+        """
+        Scenario: Thinking models may put the JSON in reasoning_content
+        Slice: fireworks-provider
+        Given a response whose content is empty and reasoning_content holds JSON
+        When call_llm runs
+        Then the reasoning text is extracted
+        """
+        ### Given
+        import providers.fireworks.client as llm_fireworks
+
+        monkeypatch.setenv("FIREWORKS_API_KEY", "test-key")
+        client = MagicMock()
+        client.chat.completions.create.return_value = _fake_chat_response(
+            "",
+            reasoning_content='```\n{"charity_number": "1132766"}\n```',
+        )
+
+        ### When
+        with patch.object(llm_fireworks, "_get_client", return_value=client):
+            result = llm_fireworks.call_llm("fireworks-glm-5p3-flash", "PROMPT ", "doc text")
+
+        ### Then
+        assert '"1132766"' in result["text"]
+
+    def test_given_no_api_key_when_client_built_then_clear_error_is_raised(self, monkeypatch) -> None:
+        """
+        Scenario: Missing key gives an actionable error
+        Slice: fireworks-provider
+        Given FIREWORKS_API_KEY is unset
+        When the client is requested
+        Then a ValueError names FIREWORKS_API_KEY
+        """
+        ### Given
+        import providers.fireworks.client as llm_fireworks
+
+        monkeypatch.delenv("FIREWORKS_API_KEY", raising=False)
+
+        ### When / Then
+        with pytest.raises(ValueError, match="FIREWORKS_API_KEY"):
+            llm_fireworks._get_client()
+
+
+class TestFireworksExtractorIntegrationShould:
+    """Verifies that the extractor CLI exposes the Fireworks backend."""
+
+    def test_given_extractor_when_help_requested_then_all_fireworks_flag_appears(self) -> None:
+        """
+        Scenario: CLI help lists the Fireworks run mode
+        Slice: fireworks-provider
+        Given extractor.py with the Fireworks backend wired in
+        When --help is requested
+        Then --all-fireworks appears in the help text
+        """
+        ### Given
+        cmd = [sys.executable, "extractor.py", "--help"]
+
+        ### When
+        result = subprocess.run(cmd, capture_output=True, text=True, cwd=PROJECT_ROOT)
+
+        ### Then
+        assert result.returncode == 0, result.stderr
+        assert "--all-fireworks" in result.stdout
+
+    def test_given_fireworks_key_when_resolved_then_backend_is_fireworks(self) -> None:
+        """
+        Scenario: Registry key routes to the Fireworks backend
+        Slice: fireworks-provider
+        Given the starter registry entry fireworks-glm-5p3-flash
+        When extractor._resolve_model is called with that key
+        Then it returns "fireworks"
+        """
+        ### Given
+        extractor = importlib.import_module("extractor")
+
+        ### When
+        backend = extractor._resolve_model("fireworks-glm-5p3-flash")
+
+        ### Then
+        assert backend == "fireworks"
+
+    def test_given_existing_output_tsv_when_run_fireworks_called_then_skips(self) -> None:
+        """
+        Scenario: Idempotent extraction skip
+        Slice: fireworks-provider
+        Given the Fireworks output TSV already exists
+        When _run_fireworks is called
+        Then it returns skipped without calling the API
+        """
+        ### Given
+        import extractor
+
+        ### When
+        with patch("extractor.os.path.exists", return_value=True):
+            status = extractor._run_fireworks("fireworks-glm-5p3-flash")
+
+        ### Then
+        assert status == "skipped"

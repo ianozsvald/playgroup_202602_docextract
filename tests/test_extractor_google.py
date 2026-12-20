@@ -41,6 +41,7 @@ class TestExtractorGoogleCliShould:
         assert "--all-google" in result.stdout, (
             f"Expected '--all-google' in help output, got:\n{result.stdout}"
         )
+        assert "OpenRouter/Google/Cerebras/Nebius/Fireworks" in result.stdout
 
 
 class TestExtractorGoogleBackendDetectionShould:
@@ -183,6 +184,49 @@ class TestExtractorGoogleIdempotencyShould:
 
         ### Then
         assert status == "skipped"
+
+    def test_given_error_row_when_retry_failed_then_only_that_row_is_recalled(self, tmp_path, monkeypatch) -> None:
+        """
+        Scenario: Google --retry-failed keeps good rows
+        Slice: rate-limit-robustness
+        Given a Google TSV with one filled row and one error row
+        When _run_google is called with retry_failed=True
+        Then only the error row is sent to the API and the filled row is kept
+        """
+        ### Given
+        import extractor
+
+        data_dir = tmp_path / "data"
+        data_dir.mkdir()
+        (data_dir / "playgroup_dev_in.tsv").write_text(
+            "pdf1.pdf\tkeys\tocr1\tocr2\tocr3\tcombined1\n"
+            "pdf2.pdf\tkeys\tocr1\tocr2\tocr3\tcombined2\n"
+        )
+        out = data_dir / "playgroup_dev_extracted__google__google-gemini-4-argon.tsv"
+        out.write_text("charity_number=1111111\nerror=Error code: 429\n")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(extractor, "IN_FILENAME", "data/playgroup_dev_in.tsv")
+        monkeypatch.setattr(extractor, "STATS_FILENAME", "data/extraction_stats.csv")
+        monkeypatch.setattr(extractor, "CALL_LOG_FILENAME", "data/extraction_call_log.csv")
+
+        mock_result = {
+            "text": '{"charity_number": "2222222"}',
+            "elapsed_secs": 0.4,
+            "prompt_tokens": 10,
+            "completion_tokens": 5,
+            "usage_available": True,
+        }
+
+        ### When
+        with patch("extractor.llm_google.call_llm", return_value=mock_result) as call_llm:
+            status = extractor._run_google("google-gemini-4-argon", retry_failed=True)
+
+        ### Then
+        assert status == "completed"
+        assert call_llm.call_count == 1
+        lines = out.read_text().splitlines()
+        assert lines[0] == "charity_number=1111111"
+        assert "2222222" in lines[1]
 
     def test_given_missing_output_tsv_when_run_google_called_then_calls_llm_for_each_row(self) -> None:
         """
