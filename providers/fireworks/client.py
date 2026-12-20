@@ -9,11 +9,18 @@ Requires FIREWORKS_API_KEY in the environment or .env. FIREWORK_API_KEY is accep
 """
 
 import os
+import sys
 import time
+from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
 from openai import OpenAI
+
+# Allow `python providers/fireworks/client.py` from the repo root.
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 import utils
 from providers.fireworks.models import FIREWORKS_MODELS
