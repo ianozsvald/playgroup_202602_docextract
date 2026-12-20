@@ -1,12 +1,13 @@
 # Progress
-> Last updated: 2026-10-31
+> Last updated: 2026-12-20
 
 ## Quick Status
 | # | Slice | MoSCoW | Status | Started | Completed | Est. time |
 |---|-------|--------|--------|---------|-----------|-----------|
-| 1 | [slice-1-gemini-api-client-and-registry.md](slice-1-gemini-api-client-and-registry.md) | Must | 🔀 ON BRANCH | 2026-10-31 | 2026-10-31 | ~50 min |
-| 2 | [slice-2-extractor-google-backend-integration.md](slice-2-extractor-google-backend-integration.md) | Must | 🔀 ON BRANCH | 2026-10-31 | 2026-10-31 | ~25 min |
-| 3 | [slice-3-scoring-playground-and-documentation.md](slice-3-scoring-playground-and-documentation.md) | Should | 📋 | — | — | ~25 min |
+| 1 | [slice-1-gemini-api-client-and-registry.md](slice-1-gemini-api-client-and-registry.md) | Must | ✅ PASSED | 2026-10-31 | 2026-10-31 | ~50 min |
+| 2 | [slice-2-extractor-google-backend-integration.md](slice-2-extractor-google-backend-integration.md) | Must | ✅ PASSED | 2026-10-31 | 2026-10-31 | ~25 min |
+| 3 | [slice-3-scoring-playground-and-documentation.md](slice-3-scoring-playground-and-documentation.md) | Should | ✅ PASSED | 2026-10-31 | 2026-10-31 | ~25 min |
+| 4 | [slice-4-google-model-sync.md](slice-4-google-model-sync.md) | Should | 🔀 ON BRANCH | 2026-12-20 | — | ~25 min |
 
 **Status Legend**: `📋 PLANNED · 🔨 IN PROGRESS · ✅ PASSED · 🔀 ON BRANCH · 🔴 BLOCKED · 📦 DEFERRED`
 
@@ -38,4 +39,6 @@ Do not edit manually — skills append rows automatically.
 | 2026-10-31 | feat/slice-1-gemini-api-client-and-registry | pricing fix | 1 | DONE | All 4 prices corrected from ai.google.dev pricing; 2.5-pro ctx 2M→1M. Argon price doubles 2026-12-01, 3.8 Flash 2027-01-01 |
 | 2026-10-31 | feat/slice-1-gemini-api-client-and-registry | create-pr | 1 | DONE | PR #32 opened against neomatrix369:main |
 | 2026-10-31 | slice/2-extractor-google-backend-integration | tdd+implement | 2 | DONE | 6 new unit tests (6/6 pass); _run_google, --all-google, google backend auto-detect; 15/15 total tests pass |
+| 2026-12-20 | feat/google-model-sync | setup | 4 | DONE | Added Google sync; wrote 18 extraction stubs; skipped specialty ids; no extractions run |
+| 2026-12-20 | feat/google-model-sync | sync-docs | 4 | APPLIED | Synced README/CLAUDE/QUICKSTART/workflow skill for Google sync, 32-key registry, and GOOGLE_API_KEY preference |
 

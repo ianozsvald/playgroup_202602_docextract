@@ -14,13 +14,16 @@ metadata:
 
 ## Orientation
 
-This project benchmarks 90+ LLM models across three backends against 11 UK charity
+This project benchmarks 90+ LLM models across six backends against 11 UK charity
 financial PDFs. Each model extracts structured fields and is scored with F1/Precision/Recall.
 Results feed into an interactive HTML playground (`which-models-extracted-playground.html`).
 
-**Three backends, one orchestrator:**
+**Six backends, one orchestrator:**
 - `dw-*` keys → Doubleword Batch API (async: submit → poll → download)
 - `v7-*` keys → V7 Go entity API (async: create entity per row, or Go Agent v2 with PDF upload)
+- `google-*` keys → Google DeepMind Gemini API (sync, per-row; `GOOGLE_API_KEY` or `GEMINI_API_KEY`)
+- `cerebras-*` keys → Cerebras Inference Cloud (sync, per-row)
+- `nebius-*` keys → Nebius Token Factory (sync, per-row)
 - Everything else → OpenRouter (sync, per-row)
 
 **Core pipeline:** `extractor.py` → `score.py` → `playground.py`
@@ -117,16 +120,22 @@ Route based on answer:
 
 ```
 1. Doubleword (dw-* models)
-2. OpenRouter (everything else)
+2. OpenRouter (unprefixed keys)
 3. V7 Go (v7-* models)
-4. All backends / not sure
+4. Google DeepMind (google-* models)
+5. Cerebras (cerebras-* models)
+6. Nebius (nebius-* models)
+7. All backends / not sure
 ```
 
 Route:
 - **1** → `python extractor.py --all-doubleword` (or specific model keys)
 - **2** → `python extractor.py --all-openrouter` (or specific model keys)
 - **3** → `python extractor.py --all-v7`
-- **4** → `python extractor.py` (runs all)
+- **4** → `python extractor.py --all-google` (includes unpriced Google stubs)
+- **5** → `python extractor.py --all-cerebras`
+- **6** → `python extractor.py --all-nebius`
+- **7** → `python extractor.py` (runs all)
 
 After routing, remind: runs are idempotent — existing TSVs are skipped.
 
@@ -177,8 +186,12 @@ Route:
 | Run all Doubleword models | `python extractor.py --all-doubleword` |
 | Run all OpenRouter models | `python extractor.py --all-openrouter` |
 | Run all V7 Go models | `python extractor.py --all-v7` |
+| Run all Google DeepMind models | `python extractor.py --all-google` |
+| Run all Cerebras models | `python extractor.py --all-cerebras` |
+| Run all Nebius models | `python extractor.py --all-nebius` |
+| Refresh Google registry | `python -m providers.google.sync` (dry-run) / `--write` |
 | Run all backends | `python extractor.py` |
-| Retry failed rows (DW or V7) | `python extractor.py --retry-failed` |
+| Retry failed rows (all providers) | `python extractor.py --retry-failed` |
 | Leaderboard (all models) | `python score.py` |
 | Verbose diff for one model | `python score.py data/playgroup_dev_extracted__<provider>__<model>.tsv` |
 | Regenerate playground HTML | `python playground.py` **then** Playground Data Integrity Gate |
@@ -445,6 +458,9 @@ To re-run a model, delete its TSV first.
 | OpenRouter | `OPENROUTER_API_KEY` |
 | Doubleword | `DOUBLEWORD_API_KEY` |
 | V7 Go | `V7_GO_API_KEY` (or `V7_API_KEY`), `V7_GO_WORKSPACE_ID`, `V7_GO_AGENT_ID` |
+| Google DeepMind | `GOOGLE_API_KEY` (fallback `GEMINI_API_KEY` if unset) |
+| Cerebras | `CEREBRAS_API_KEY` |
+| Nebius | `NEBIUS_TOKEN_FACTORY_KEY` |
 
 `SKIP_DOUBLEWORD_SYNC=1` must remain set. Full variable reference: **CLAUDE.md §Environment Variables**.
 
@@ -452,11 +468,25 @@ To re-run a model, delete its TSV first.
 
 ## Provider Gotchas
 
+### Sync providers (OpenRouter, Google, Cerebras, Nebius, Fireworks)
+
+- **Shared retry loop.** All five clients use `utils.call_with_backoff` with 429/503/timeout/connection
+  markers, honour `Retry-After` when present, and set SDK `max_retries=0` so waits are not doubled.
+- **Timeouts differ by provider.** OpenRouter/Google 600s, Nebius/Fireworks 300s, Cerebras 180s. Do not copy
+  the old 60s Cerebras timeout onto slower providers.
+- **TPM pacing is not universal.** Cerebras uses `CEREBRAS_TPM_BUDGET` (default 60 000). Nebius uses
+  `NEBIUS_TPM_BUDGET` (default 1 000 000; `0` disables). OpenRouter, Google, and Fireworks do not pace unless
+  live 429s show a hard local quota.
+- **`--retry-failed` re-calls error and blank TSV rows** and keeps filled rows. Use it after a run
+  completes, not in a tight loop. Doubleword and V7 still use failed-row manifests.
+
 ### Cerebras
 
-- **429 `token_quota_exceeded` is per-minute, not per-request.** `llm_cerebras.py` enforces a
-  rolling TPM budget (`CEREBRAS_TPM_BUDGET`, default 60 000). If rows still hit 429, the most
-  common cause is the budget being too close to the actual API cap. Lower it and re-run.
+- **429 `token_quota_exceeded` is per-minute, not per-request.** `providers/cerebras/client.py`
+  enforces a rolling TPM budget (`CEREBRAS_TPM_BUDGET`, default 60 000). If a single request's
+  estimated tokens exceed that budget, the client attempts it once and does not run the 5-retry
+  storm. If smaller rows still hit 429, the budget is too close to the actual API cap — lower it
+  and re-run.
 
 - **Use `--retry-failed` after a quota storm, not a tight loop.** Cerebras' `--retry-failed`
   re-calls only error and blank rows; rows that already have values are kept as-is. Run it once

@@ -5,6 +5,7 @@
 - **Brief**: Add direct Google DeepMind Gemini model support to docextract benchmark, configure Gemini 4 Argon and recent models, support extraction, scoring, and playground visualization.
 - **Scenario**: Small requirement | Flow C
 - **Model split** — Planning: claude-opus-5-5 · Execution: claude-sonnet-5-5
+Routing: Small requirement · Chosen: 2026-12-20 · Source: health-check-inferred
 
 <!-- harness-scout output -->
 ```yaml
@@ -47,9 +48,10 @@ duration:
 ## Slices
 | # | File | Name | MoSCoW | Status | Depends on | Issue | Read time |
 |---|------|------|--------|--------|------------|-------|-----------|
-| 1 | [slice-1-gemini-api-client-and-registry.md](slice-1-gemini-api-client-and-registry.md) | Gemini API Client and Model Registry | Must | 📋 | none | — | ~3 min |
-| 2 | [slice-2-extractor-google-backend-integration.md](slice-2-extractor-google-backend-integration.md) | Extractor Google Backend Integration | Must | 📋 | 1 | — | ~3 min |
-| 3 | [slice-3-scoring-playground-and-documentation.md](slice-3-scoring-playground-and-documentation.md) | Scoring, Playground and Documentation | Should | 📋 | 2 | — | ~3 min |
+| 1 | [slice-1-gemini-api-client-and-registry.md](slice-1-gemini-api-client-and-registry.md) | Gemini API Client and Model Registry | Must | ✅ | none | — | ~3 min |
+| 2 | [slice-2-extractor-google-backend-integration.md](slice-2-extractor-google-backend-integration.md) | Extractor Google Backend Integration | Must | ✅ | 1 | — | ~3 min |
+| 3 | [slice-3-scoring-playground-and-documentation.md](slice-3-scoring-playground-and-documentation.md) | Scoring, Playground and Documentation | Should | ✅ | 2 | — | ~3 min |
+| 4 | [slice-4-google-model-sync.md](slice-4-google-model-sync.md) | Google Provider Integration — Model Sync | Should | 🔀 | 3 | — | ~5 min |
 
 ## Supporting Artifacts
 | File | Status |

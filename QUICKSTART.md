@@ -43,7 +43,8 @@ SKIP_DOUBLEWORD_SYNC=1
 
 # Optional — Google DeepMind (only if you run models from providers/google/models.py, e.g. google-gemini-4-argon)
 # Get key at: https://aistudio.google.com/app/apikey
-GEMINI_API_KEY=your-google-ai-studio-key
+GOOGLE_API_KEY=your-google-ai-studio-key
+# GEMINI_API_KEY is accepted as a fallback if GOOGLE_API_KEY is unset
 
 # Optional — Cerebras (only if you run models from providers/cerebras/models.py, e.g. cerebras-llama3.1-8b)
 CEREBRAS_API_KEY=your-cerebras-api-key
@@ -62,7 +63,7 @@ V7_GO_PDF_DIR=data
 # V7_GO_AUTO_ENSURE_PROPERTIES=1  # auto-create missing properties on the V7 agent
 ```
 
-The OpenRouter key is required for OpenRouter models. The Doubleword key is only needed for `DOUBLEWORD_MODELS` entries (e.g. `dw-qwen3.5-9b`). The V7 variables are only needed for `V7_MODELS` entries. `GEMINI_API_KEY` is only needed for `GOOGLE_MODELS` entries (e.g. `google-gemini-4-argon`). **Registry sizes (for mental model):** 39 OpenRouter models, 35 Doubleword extraction models (auto-sync **disabled** via `SKIP_DOUBLEWORD_SYNC=1` — model identifiers are manually corrected), 32 optional V7 keys, 4 Google DeepMind keys — see [README — Key Findings](README.md#key-findings) and [Auto-Sync Pricing](README.md#auto-sync-pricing). For V7 setup detail, read [README.md](README.md) — **V7 Go (optional backend)** — especially **File property for Go Agent v2** and **V7_GO_PARENT_ENTITY_ID** if you use `agent_template_json` or child projects. A compact V7-only checklist is in [docs/v7-go.md](docs/v7-go.md).
+The OpenRouter key is required for OpenRouter models. The Doubleword key is only needed for `DOUBLEWORD_MODELS` entries (e.g. `dw-qwen3.5-9b`). The V7 variables are only needed for `V7_MODELS` entries. `GOOGLE_API_KEY` (or `GEMINI_API_KEY` if `GOOGLE_API_KEY` is unset) is only needed for `GOOGLE_MODELS` entries (e.g. `google-gemini-4-argon`). If Google calls return HTTP 401, set a current `GOOGLE_API_KEY`. Refresh the Google registry with `python -m providers.google.sync` (dry-run) or `--write`. **Registry sizes (for mental model):** 39 OpenRouter models, 35 Doubleword extraction models (auto-sync **disabled** via `SKIP_DOUBLEWORD_SYNC=1` — model identifiers are manually corrected), 32 optional V7 keys, 32 Google DeepMind keys (including unpriced extraction stubs) — see [README — Key Findings](README.md#key-findings) and [Auto-Sync Pricing](README.md#auto-sync-pricing). For V7 setup detail, read [README.md](README.md) — **V7 Go (optional backend)** — especially **File property for Go Agent v2** and **V7_GO_PARENT_ENTITY_ID** if you use `agent_template_json` or child projects. A compact V7-only checklist is in [docs/v7-go.md](docs/v7-go.md).
 
 ---
 

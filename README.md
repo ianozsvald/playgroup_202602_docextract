@@ -1,6 +1,6 @@
 # UK Charity Document Extraction — Multi-Model Benchmark
 
-Extract structured fields from UK charity financial PDFs using LLMs via [OpenRouter](https://openrouter.ai/), the [Doubleword Batch API](https://docs.doubleword.ai/batches/getting-started-with-batched-api), or [V7 Go](https://docs.go.v7labs.com/) (agent/entity API), then score and rank the results across every extracted run in `data/` (dozens of models across OpenRouter, Doubleword, and optional V7). V7 is an optional third backend for product-style runs (e.g. Doc Risk Auditor).
+Extract structured fields from UK charity financial PDFs using LLMs via [OpenRouter](https://openrouter.ai/), the [Doubleword Batch API](https://docs.doubleword.ai/batches/getting-started-with-batched-api), [V7 Go](https://docs.go.v7labs.com/) (agent/entity API), Google DeepMind, Cerebras, or Nebius Token Factory, then score and rank the results across every extracted run in `data/` (dozens of models across those backends). V7 is an optional backend for product-style runs (e.g. Doc Risk Auditor).
 
 **Jump to:** [Hosted demos](#hosted-demos) | [Key Findings](#key-findings) | [Setup](#setup) | [Workflow](#end-to-end-workflow) | [V7 Go](#v7-go-optional-backend) | [Results](#results) | [Repo Reference](#whats-in-this-repo) | [Dataset](#dataset) | [V7 doc (short)](docs/v7-go.md)
 
@@ -27,9 +27,9 @@ Browse results **without cloning** — mirrors of this repo’s playground on [n
 
 ## Key Findings
 
-> **Provider aggregates below** match `python score.py` over every `data/*_dev_extracted__*.tsv` file present on **2026-12-16** (**166** scored runs: **46** counted as OpenRouter — 39 under `playgroup_dev_extracted__openrouter__*.tsv` plus **7** legacy paths without a provider segment, which `score.py` treats as OpenRouter — plus **50** Doubleword, **33** V7, **12** Google, **2** Cerebras, and **23** Nebius). **Registries:** 39 OpenRouter keys, 44 Doubleword models (22 confirmed-active in DW API as of 2026-12-17, 21 potentially deprecated, 1 deprecated `dw-flint`; Async prices filled 2026-09-11 and re-checked against the live API `1h` tariff on 2026-12-11; full app-scrape re-sync 2026-12-17 (prices −20–40%, 8 models +vision, 2 +video, 3 price=0 stubs activated); 5 stubs auto-added: `dw-ergo`, `dw-minimax-m3.1-flash`, `dw-flint`, `dw-qwen4-35b`, `dw-deepseek-v4.1-flash-1214`; `dw-ergo` confirmed back in DW API 2026-12-17 after transient absence 2026-12-16), 32 V7 keys, 14 Google keys (12 active, 2 deprecated), 2 Cerebras keys, 24 Nebius keys (23 chat + 1 embedding, all stubs) — see `providers/*/models.py`. Refresh numbers and [which-models-extracted-playground.html](which-models-extracted-playground.html) after new extractions: `python score.py` (check the printed **Provider summary**), then `python playground.py`.
+> **Provider aggregates below** match `python score.py` over every `data/*_dev_extracted__*.tsv` file present on **2026-12-16** (**166** scored runs: **46** counted as OpenRouter — 39 under `playgroup_dev_extracted__openrouter__*.tsv` plus **7** legacy paths without a provider segment, which `score.py` treats as OpenRouter — plus **50** Doubleword, **33** V7, **12** Google, **2** Cerebras, and **23** Nebius). **Registries:** 39 OpenRouter keys, 44 Doubleword models (22 confirmed-active in DW API as of 2026-12-17, 21 potentially deprecated, 1 deprecated `dw-flint`; Async prices filled 2026-09-11 and re-checked against the live API `1h` tariff on 2026-12-11; full app-scrape re-sync 2026-12-17 (prices −20–40%, 8 models +vision, 2 +video, 3 price=0 stubs activated); 5 stubs auto-added: `dw-ergo`, `dw-minimax-m3.1-flash`, `dw-flint`, `dw-qwen4-35b`, `dw-deepseek-v4.1-flash-1214`; `dw-ergo` confirmed back in DW API 2026-12-17 after transient absence 2026-12-16), 32 V7 keys, 32 Google keys (12 previously scored active, 2 deprecated, 18 unpriced extraction stubs), 2 Cerebras keys, 24 Nebius keys (23 chat + 1 embedding, all stubs) — see `providers/*/models.py`. Refresh numbers and [which-models-extracted-playground.html](which-models-extracted-playground.html) after new extractions: `python score.py` (check the printed **Provider summary**), then `python playground.py`.
 
-**V7 Go** is a third extraction backend (optional). Completed runs write `data/playgroup_dev_extracted__v7__*.tsv`; `python score.py` and the playground score them like OpenRouter and Doubleword.
+**V7 Go** is an optional extraction backend. Completed runs write `data/playgroup_dev_extracted__v7__*.tsv`; `python score.py` and the playground score them like the other backends.
 
 **Provider summary** (active = models with F1 > 0; same math as the tail of `python score.py`):
 
@@ -103,6 +103,8 @@ Run `python -m providers.doubleword.sync --diff` for a dry-run report of new/gon
 **OpenRouter** — The 39 models and their per-token pricing live in `providers/openrouter/models.py` and are **maintained manually** in this repo; `extractor.py` does not fetch them from a remote pricing API.
 
 **V7 Go** — Same as OpenRouter: **no auto-sync**. All **32** entries are hand-maintained in `providers/v7/models.py`. Until you set realistic `price_in` / `price_out`, leaderboard **Cost($)** for V7 will usually read **0** even though V7 may bill you in their product UI.
+
+**Google DeepMind** — Manual trigger, same pattern as Cerebras and Nebius. `python -m providers.google.sync` dry-runs the live Gemini catalog; `--probe` prints raw `generateContent` ids; `--write` appends extraction/chat stubs (`price_in`/`price_out: 0`, `tier: unknown`, `ctx` from the API). Specialty live ids (TTS, image, music, robotics, agents) and API ids already mapped under another key are skipped. Requires `GOOGLE_API_KEY` (or `GEMINI_API_KEY` if `GOOGLE_API_KEY` is unset). New stubs stay unpriced until confirmed; `--all-google` will still attempt them.
 
 ### V7 Go — quick pointers
 
@@ -195,7 +197,7 @@ Reads `data/playgroup_dev_in.tsv`, sends each row to `claude-3.5-haiku`, and pri
 
 ### 3. Run extraction across one or more models
 
-Pass one or more model names as arguments, or omit to run all registered models. The backend is **auto-detected from the model registries** in `providers/*/models.py`: keys in `DOUBLEWORD_MODELS` use the Doubleword Batch API (async), keys in `V7_MODELS` use the V7 Go entity API (async), keys in `NEBIUS_MODELS` use the Nebius Token Factory API (sync), and keys in `OPENROUTER_MODELS` use OpenRouter (sync). Runs are idempotent — if the output file already exists for a model, that model is skipped.
+Pass one or more model names as arguments, or omit to run all registered models. The backend is **auto-detected from the model registries** in `providers/*/models.py`: keys in `DOUBLEWORD_MODELS` use the Doubleword Batch API (async), keys in `V7_MODELS` use the V7 Go entity API (async), keys in `GOOGLE_MODELS` use the Google DeepMind Gemini API (sync), keys in `CEREBRAS_MODELS` use Cerebras (sync), keys in `NEBIUS_MODELS` use the Nebius Token Factory API (sync), and keys in `OPENROUTER_MODELS` use OpenRouter (sync). Runs are idempotent — if the output file already exists for a model, that model is skipped. Default `python extractor.py` includes every Google registry key, including the 18 unpriced extraction stubs.
 
 ```bash
 # One OpenRouter model
@@ -204,7 +206,7 @@ python extractor.py gemini-3.8-flash
 # Several OpenRouter models
 python extractor.py gemini-3.8-flash deepseek-v3 llama-3.3-70b-free
 
-# All models from both providers (default)
+# All models from all backends (default)
 python extractor.py
 
 # All OpenRouter models only
@@ -234,8 +236,13 @@ python extractor.py --all-doubleword --completion-window 24h
 # One Google DeepMind model (registry key google-*)
 python extractor.py google-gemini-4-argon
 
-# All Google DeepMind models
+# All Google DeepMind models (includes 18 unpriced extraction stubs)
 python extractor.py --all-google
+
+# Refresh Google registry from the live Gemini API (extraction/chat models only)
+python -m providers.google.sync            # dry-run: new extraction ids not yet registered
+python -m providers.google.sync --probe    # raw generateContent ids
+python -m providers.google.sync --write    # append stubs; never removes entries
 
 # Cerebras models (registry key cerebras-*; populate the registry first with
 # `python python -m providers.cerebras.sync --write`, which needs CEREBRAS_API_KEY)
@@ -245,7 +252,8 @@ python extractor.py --all-cerebras
 # `python python -m providers.nebius.sync --write`, which needs NEBIUS_TOKEN_FACTORY_KEY)
 python extractor.py --all-nebius
 
-# Re-submit only rows that failed in the previous run (merges back into existing output files; Cerebras re-calls only error/blank rows)
+# Re-submit only rows that failed in the previous run (merges back into existing output files).
+# Sync providers (OpenRouter, Google, Cerebras, Nebius, Fireworks) re-call error/blank rows only.
 python extractor.py --retry-failed
 
 # Retry failed rows for specific Doubleword models only
@@ -257,7 +265,11 @@ python extractor.py v7-go-agent-v2/claude-sonnet --retry-failed
 
 **`--v7-agent-template PATH`** — Optional. Path to a Go Agent v2 **project export JSON**. For every V7 model in that run, it sets `agent_template_json` to this file, overriding the value in `providers/v7/models.py`. Use with `--all-v7`, explicit `v7-*` model names, or `--retry-failed` whenever V7 models are included. Relative paths resolve from the **repository root** (same rule as filenames in config). If the run has no V7 models, the flag is ignored with a warning.
 
-Each run prints a per-provider plan (which models will run, skip, or resume) and executes extraction. Ctrl-C during Doubleword or V7 polling triggers a graceful shutdown — checkpoints are preserved and jobs resume on next run. On completion it prints a combined summary with completed/skipped/interrupted/failed counts. When a Doubleword batch completes with partial failures, the DW error file is automatically downloaded and the per-row rejection reasons (e.g. `context_length_exceeded`) are logged to the console and recorded. Use `--retry-failed` on a subsequent run to re-submit only those rows and merge the results back into the existing output file (Doubleword and V7 each maintain their own failed-row manifests). If a model is unavailable (e.g. `PermissionDenied` on submit), it is automatically recorded in the provider-specific unavailable-models file and skipped on future runs. For V7, skips also log a **resolved settings snapshot** (workspace, agent, file-field source, mode) and **actionable hints** derived from the stored failure reason (e.g. file-upload 404, DNS, parent entity mix-ups).
+Each run prints a per-provider plan (which models will run, skip, or resume) and executes extraction. Ctrl-C during Doubleword or V7 polling triggers a graceful shutdown — checkpoints are preserved and jobs resume on next run. On completion it prints a combined summary with completed/skipped/interrupted/failed counts. When a Doubleword batch completes with partial failures, the DW error file is automatically downloaded and the per-row rejection reasons (e.g. `context_length_exceeded`) are logged to the console and recorded. Use `--retry-failed` on a subsequent run to re-submit only those rows and merge the results back into the existing output file (Doubleword and V7 each maintain their own failed-row manifests; OpenRouter, Google, Cerebras, Nebius, and Fireworks re-call TSV rows that are `error=` or blank).
+
+**Sync retry and pacing.** OpenRouter, Google, Cerebras, Nebius, and Fireworks share `utils.call_with_backoff`: 429/503/timeout/connection errors retry, `Retry-After` is honoured when present, and SDK retries are off (`max_retries=0`). Request timeouts are 600s (OpenRouter/Google), 300s (Nebius/Fireworks), and 180s (Cerebras). TPM pacing stays on the tight-quota backends only: Cerebras uses `CEREBRAS_TPM_BUDGET` (default 60 000; a single oversize request is attempted once, with no 5-retry storm) and Nebius uses `NEBIUS_TPM_BUDGET` (default 1 000 000; `0` disables pacing). OpenRouter, Google, and Fireworks do not pace. After a partial failure, `--retry-failed` re-calls `error=` and blank rows and keeps filled rows. Doubleword and V7 stay on checkpoints and failed-row manifests.
+
+If a model is unavailable (e.g. `PermissionDenied` on submit), it is automatically recorded in the provider-specific unavailable-models file and skipped on future runs. For V7, skips also log a **resolved settings snapshot** (workspace, agent, file-field source, mode) and **actionable hints** derived from the stored failure reason (e.g. file-upload 404, DNS, parent entity mix-ups).
 
 **Output and state files**
 
@@ -355,16 +367,17 @@ python score.py data/playgroup_dev_extracted__v7__v7-go-agent-v2__claude-sonnet.
 | `providers/v7/client.py` | LLM client for [V7 Go](https://docs.go.v7labs.com/) (async HTTP: create entity per row, poll until output field ready; Go Agent v2: empty entity body, PDF upload, multi-field merge). Resolves file field and parent entity with guardrails; logs diagnostics for unavailable-model skips. Same orchestration hooks as `providers/doubleword/client.py` (`submit_batch`, `poll_batch`, `download_results`, checkpoints). |
 | `extraction_and_prompt_example.py` | Simple single-model extraction loop, good for prompt experiments. |
 | `extractor.py` | Unified extraction runner. Auto-detects backend from registries (`DOUBLEWORD_MODELS`, `V7_MODELS`, `OPENROUTER_MODELS`, `GOOGLE_MODELS`, `CEREBRAS_MODELS`, `NEBIUS_MODELS`). At startup (for DW runs) auto-adds new DW API models as stubs; full docs pricing sync still disabled (`SKIP_DOUBLEWORD_SYNC=1`). Doubleword and V7 use async polling with checkpoint/resume; OpenRouter, Google, Cerebras, and Nebius are sync per row. Graceful Ctrl-C preserves checkpoints. Truncates OCR text to model context window (conservative 3 chars/token estimate). Doubleword: downloads DW error files for pre-processing rejections. Flags: `--completion-window`, `--all-doubleword`, `--all-openrouter`, `--all-v7`, `--v7-agent-template`, `--all-google`, `--all-cerebras`, `--all-nebius`, `--retry-failed`. |
-| `providers/google/client.py` | LLM client for Google DeepMind Gemini API (synchronous, via `google-genai` SDK). Requires `GEMINI_API_KEY`. Handles retries, usage tracking, and `<think>` block stripping for reasoning models. |
-| `providers/google/models.py` | Google DeepMind model registry — 14 entries (12 active: 3 baselines + 9 thinking-level sweep variants `*-think-low/medium/high`; 2 deprecated → 3.1-pro / 3.8-flash). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`. Prices are USD/M from [ai.google.dev/gemini-api/docs/pricing](https://ai.google.dev/gemini-api/docs/pricing). |
+| `providers/google/client.py` | LLM client for Google DeepMind Gemini API (synchronous, OpenAI-compatible endpoint). Requires `GOOGLE_API_KEY` (or `GEMINI_API_KEY`). Handles retries, usage tracking, and `<think>` block stripping for reasoning models. |
+| `providers/google/models.py` | Google DeepMind model registry — 32 entries (12 previously scored active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated → 3.1-pro / 3.8-flash; 18 unpriced extraction stubs). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`. Prices are USD/M from [ai.google.dev/gemini-api/docs/pricing](https://ai.google.dev/gemini-api/docs/pricing). |
+| `providers/google/sync.py` | Lists live Gemini `generateContent` models and appends stubs for new extraction/chat ids. Skips TTS, image, music, robotics, agents, and API ids already mapped under another registry key. |
 | `providers/doubleword/sync.py` | Syncs Doubleword model data. **New-model auto-add**: called by `extractor.py` at startup with `write=True` — appends stubs for API models not yet in config. **Full docs pricing sync**: disabled by default (`SKIP_DOUBLEWORD_SYNC=1`) because docs identifiers don't match batch API. Run standalone to reset to docs version. Run with `--diff` for dry-run new/gone report (no file writes); `--probe-api` to dump raw API model list. |
 | `python -m providers.v7.sync` | Fetches the current V7 Go project + property list from the API and refreshes `providers/v7/agent_v2_template.json` when the normalized JSON differs (stable ordering, tool placeholders for non-manual fields). Uses the same env vars as `providers/v7/client.py`. |
 | `score.py` | Scorer with F1/Precision/Recall. No args → ranked leaderboard; pass a filename → verbose field-by-field diff. Leaderboard **Model** column uses the same short display rule as the playground when shared `agent__` prefixes apply (see [Results](#results)). |
-| `utils.py` | Shared helpers (`extract_from_triple_backticks` — strips `<think>` blocks from reasoning models before extraction, `sanitize_error_message`, `get_logger`). |
+| `utils.py` | Shared helpers (`extract_from_triple_backticks` — strips `<think>` blocks from reasoning models before extraction, `sanitize_error_message`, `get_logger`) and sync-client primitives (`truncate_to_ctx`, `call_with_backoff`, `retry_after_secs`, `SYNC_RETRY_MARKERS`, `read_usage`). |
 | `providers/openrouter/models.py` | OpenRouter model registry — 39 models organised by tier. |
 | `providers/doubleword/models.py` | Doubleword model registry — 44 entries (manually maintained; auto-sync disabled via `SKIP_DOUBLEWORD_SYNC=1`). |
 | `providers/v7/models.py` | V7 Go model registry — short names (e.g. `v7-go-agent-v2/claude-sonnet`) mapped to display metadata; agent IDs and field slugs usually come from env (see “V7 Go” above). |
-| `providers/google/models.py` | Google DeepMind model registry — 14 entries prefixed `google-*` (12 active: 3 baselines + 9 thinking-level sweep variants; 2 deprecated). Requires `GEMINI_API_KEY`. |
+| `providers/google/models.py` | Google DeepMind model registry — 32 entries prefixed `google-*` (12 previously scored active, 2 deprecated, 18 unpriced extraction stubs). Requires `GOOGLE_API_KEY` or `GEMINI_API_KEY`. |
 | `playground.py` | Generates `which-models-extracted-playground.html` from extraction results. Chart/table **labels** use short model names when safe (shared `agent__` prefix); embedded JSON keys stay full ids. Rankings use F1; heatmaps/errors use exact-match. Tables and charts share one row builder per tab — after regenerate, verify integrity (see `/docextract-workflow`). |
 
 ### Model Tiers
@@ -411,7 +424,7 @@ To list keys from the shell: `python -c "from providers.v7.models import V7_MODE
 
 #### Google DeepMind (`providers/google/models.py`)
 
-Prefixed with `google-`. **14** entries (12 active, 2 deprecated) accessed directly via the Gemini API (Google AI Studio). Requires `GEMINI_API_KEY` in `.env`. Runs are synchronous (one request per row), same as OpenRouter. Prices are USD/M from the [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing).
+Prefixed with `google-`. **32** entries accessed directly via the Gemini API (Google AI Studio): 12 previously scored active models, 2 deprecated, and 18 unpriced extraction stubs added by `python -m providers.google.sync --write`. Requires `GOOGLE_API_KEY` (or `GEMINI_API_KEY` if `GOOGLE_API_KEY` is unset) in `.env`. Runs are synchronous (one request per row), same as OpenRouter. Prices are USD/M from the [Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing). New stubs stay at price 0 until confirmed. Specialty live ids (TTS, image generation, music, robotics, agents) are not added. `--all-google` runs every registry key, including those stubs. If Google calls return HTTP 401, set a current `GOOGLE_API_KEY`; `GEMINI_API_KEY` is used only when `GOOGLE_API_KEY` is unset.
 
 Each active model has a **baseline** entry (no thinking config) plus **three thinking-level sweep variants** (`-think-low`, `-think-medium`, `-think-high`). The `thinking_level` field is passed as `reasoning_effort="low"|"medium"|"high"` directly to `chat.completions.create` via the OpenAI-compat endpoint; `None` = no thinking config (API default).
 
@@ -425,6 +438,7 @@ Each active model has a **baseline** entry (no thinking config) plus **three thi
 | `flash` | `google-gemini-3.8-flash-think-{low,medium,high}` | Thinking-level sweep variants |
 | `pro` | `google-gemini-2.5-pro` | ⚠️ Deprecated (404) — use `google-gemini-3.1-pro` |
 | `flash` | `google-gemini-2.5-flash` | ⚠️ Deprecated (404) — use `google-gemini-3.8-flash` |
+| `unknown` | 18 extraction stubs (`google-gemini-3.5-flash`, `google-gemini-4-neon`, `google-gemma-4-31b-it`, …) | Added from live API; price 0 until confirmed. Not scored yet. |
 
 #### Cerebras (`providers/cerebras/models.py`)
 

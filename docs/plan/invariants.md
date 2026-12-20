@@ -8,7 +8,9 @@
 - Output format: Tab-separated key-value pairs (`key=value`) per row matching `ALL_FIELDS`.
 - Model naming convention: `google-*` prefix for direct provider auto-detection.
 - Synchronous per-row extraction over `data/playgroup_dev_in.tsv` matching OpenRouter parity.
-→ Source: docs/plan/interview_summary.md § Constraints
+- Google client and sync prefer `GOOGLE_API_KEY`, then `GEMINI_API_KEY`.
+- Live Gemini catalog refresh is manual: `python -m providers.google.sync` (`--write` appends extraction/chat stubs only).
+→ Source: docs/plan/interview_summary.md § Constraints; docs/plan/DECISIONS.md (2026-12-20)
 
 ## Provider Ideas & Constraints Learned from OpenRouter, Doubleword, and V7 Go
 1. **Model Identifier Disambiguation & Safe Naming**:
