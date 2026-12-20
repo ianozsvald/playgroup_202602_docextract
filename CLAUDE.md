@@ -11,7 +11,7 @@ This is a **multi-model LLM benchmark** that extracts structured fields from UK 
 - **Google DeepMind** (32 registry keys: 12 previously scored active, 2 deprecated, 18 unpriced extraction stubs; sync)
 - **Cerebras** (2 models, sync)
 - **Nebius Token Factory** (24 registry entries, sync)
-- **Fireworks AI** (1 starter key `fireworks-glm-5p3-flash` plus any sync stubs; sync)
+- **Fireworks AI** (21 registry keys: starter `fireworks-glm-5p3-flash` plus 20 unpriced extraction stubs; sync)
 
 The benchmark scores each model using F1/Precision/Recall and generates an interactive HTML playground for analysis.
 
@@ -163,7 +163,7 @@ All backends share a common interface in `extractor.py` but have different execu
 | `providers/google/models.py` | Google DeepMind | ⚠️ Manual trigger (`python -m providers.google.sync --write` appends extraction stubs; never removes) | 32 (12 previously scored active + 2 deprecated + 18 unpriced extraction stubs) |
 | `providers/cerebras/models.py` | Cerebras | ⚠️ Manual trigger (`python -m providers.cerebras.sync --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
 | `providers/nebius/models.py` | Nebius Token Factory | ⚠️ Manual trigger (`python -m providers.nebius.sync --write` appends stubs; never removes) | 24 (all stubs; prices 0 until set manually) |
-| `providers/fireworks/models.py` | Fireworks AI | ⚠️ Manual trigger (`python -m providers.fireworks.sync --write` appends stubs; never removes) | 1 starter key (`fireworks-glm-5p3-flash`) plus any sync stubs |
+| `providers/fireworks/models.py` | Fireworks AI | ⚠️ Manual trigger (`python -m providers.fireworks.sync --write` appends stubs; never removes) | 21 (starter `fireworks-glm-5p3-flash` + 20 unpriced extraction stubs) |
 
 **Doubleword sync — two independent mechanisms:**
 - **New-model detection** (always on for DW runs): `extractor.py` queries the DW Batch API `/v1/models` at startup. Any model not yet in `providers/doubleword/models.py` is auto-appended as a stub (`auto_added: True`, price `0.00`, tier `standard`). Review price/tier/ctx after the run.
@@ -278,7 +278,7 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/nebius/models.py` | Nebius model registry, `nebius-{org}/{model}` keys. 24 models, all stubs with price 0/tier unknown until set manually. |
 | `providers/nebius/sync.py` | `--probe` lists live Nebius model ids from `/v1/models`; `--write` appends stubs for new ids (never removes entries) |
 | `providers/fireworks/client.py` | Fireworks AI client (sync per-row, OpenAI-compatible at `https://api.fireworks.ai/inference/v1`); requires `FIREWORKS_API_KEY` (`FIREWORK_API_KEY` fallback). Registry keys are `fireworks-<slug>`; the API id is `accounts/fireworks/models/<slug>`. |
-| `providers/fireworks/models.py` | Fireworks model registry, `fireworks-*` keys. Starter entry `fireworks-glm-5p3-flash`; new stubs from sync start at price 0 / tier unknown until confirmed. |
+| `providers/fireworks/models.py` | Fireworks model registry, `fireworks-*` keys. 21 entries: starter `fireworks-glm-5p3-flash` plus 20 unpriced extraction stubs from live sync. |
 | `providers/fireworks/sync.py` | `--probe` lists live Fireworks model ids; `--write` appends stubs for new chat/instruct ids (never removes entries). Reads the public serverless catalog at `accounts/fireworks`; optional `FIREWORKS_ACCOUNT_ID` also lists that account's models. |
 | `score.py` | F1/Precision/Recall scorer with field-level similarity. No args → leaderboard; pass filename → verbose diff |
 | `playground.py` | Generates `which-models-extracted-playground.html` from `data/`. Paired table/chart views per tab; F1 + exact-match dual scoring. After regenerate, agents must run `/docextract-workflow` Playground Data Integrity Gate. |
