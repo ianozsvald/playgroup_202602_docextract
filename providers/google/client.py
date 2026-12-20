@@ -26,6 +26,18 @@ BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 RETRY_MARKERS = utils.SYNC_RETRY_MARKERS
 # Thinking-level rows have taken up to ~253s; 600s matches the OpenAI SDK default.
 REQUEST_TIMEOUT_SECS = 600.0
+# Google's free/paid quotas are per model, e.g. 16 000 input tokens/min for gemma.
+# GOOGLE_TPM_BUDGET sits under that cap so the pacer holds calls back before a 429.
+DEFAULT_TPM_BUDGET = 15000
+_PACERS: dict[str, utils.RollingTokenPacer] = {}
+
+
+def _pacer_for(api_model: str) -> utils.RollingTokenPacer:
+    """Return the input-token pacer for one API model, creating it on first use."""
+    if api_model not in _PACERS:
+        budget = int(os.getenv("GOOGLE_TPM_BUDGET", str(DEFAULT_TPM_BUDGET)))
+        _PACERS[api_model] = utils.RollingTokenPacer(budget=budget)
+    return _PACERS[api_model]
 
 
 def _get_api_key() -> str:
@@ -95,6 +107,9 @@ def call_llm(
         logger.info("[Google] reasoning_effort={} for {}", thinking_level, model_name)
 
     client = _get_client()
+    pacer = _pacer_for(api_model)
+    estimated_input_tokens = len(prompt) // 4
+    pacer.pace(estimated_input_tokens)
     t0 = time.time()
     response = utils.call_with_backoff(
         lambda: client.chat.completions.create(
@@ -112,6 +127,7 @@ def call_llm(
     )
     elapsed_secs = round(time.time() - t0, 2)
     prompt_tokens, completion_tokens, usage_available = utils.read_usage(response)
+    pacer.record(prompt_tokens if usage_available else estimated_input_tokens)
 
     raw_text = response.choices[0].message.content or ""
     logger.info("[Google] Response from {}, len={}", api_model, len(raw_text))

@@ -161,7 +161,7 @@ class RollingTokenPacer:
         self._window: deque[tuple[float, int]] = deque()
 
     def _expire(self, now: float) -> None:
-        while self._window and self._window[0][0] < now - self.window_secs:
+        while self._window and self._window[0][0] <= now - self.window_secs:
             self._window.popleft()
 
     def pace(self, estimated_tokens: int) -> None:
