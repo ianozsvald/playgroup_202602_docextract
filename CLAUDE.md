@@ -277,7 +277,7 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/nebius/client.py` | Nebius Token Factory client (sync per-row, OpenAI-compatible at `https://api.studio.nebius.ai/v1`); requires `NEBIUS_TOKEN_FACTORY_KEY`. Registry key prefix `nebius-{org}/{model}`; filenames use `__` for `/`. |
 | `providers/nebius/models.py` | Nebius model registry, `nebius-{org}/{model}` keys. 24 models, all stubs with price 0/tier unknown until set manually. |
 | `providers/nebius/sync.py` | `--probe` lists live Nebius model ids from `/v1/models`; `--write` appends stubs for new ids (never removes entries) |
-| `providers/fireworks/client.py` | Fireworks AI client (sync per-row, OpenAI-compatible at `https://api.fireworks.ai/inference/v1`); requires `FIREWORKS_API_KEY` (`FIREWORK_API_KEY` fallback). Registry keys are `fireworks-<slug>`; the API id is `accounts/fireworks/models/<slug>`. |
+| `providers/fireworks/client.py` | Fireworks AI client (sync per-row, OpenAI-compatible at `https://api.fireworks.ai/inference/v1`); requires `FIREWORKS_API_KEY` (`FIREWORK_API_KEY` fallback). Registry keys are `fireworks-<slug>`; the API id is `accounts/fireworks/models/<slug>`. Output files: `data/playgroup_dev_extracted__fireworks__<model>.tsv`. |
 | `providers/fireworks/models.py` | Fireworks model registry, `fireworks-*` keys. 21 entries: starter `fireworks-glm-5p3-flash` plus 20 unpriced extraction stubs from live sync. |
 | `providers/fireworks/sync.py` | `--probe` lists live Fireworks model ids; `--write` appends stubs for new chat/instruct ids (never removes entries). Reads the public serverless catalog at `accounts/fireworks`; optional `FIREWORKS_ACCOUNT_ID` also lists that account's models. |
 | `score.py` | F1/Precision/Recall scorer with field-level similarity. No args → leaderboard; pass filename → verbose diff |
@@ -337,12 +337,14 @@ NEBIUS_TPM_BUDGET=1000000  # per-minute token budget; default 1 000 000 (conserv
 
 ### Required for Fireworks AI
 ```bash
-FIREWORKS_API_KEY=your-fireworks-api-key  # FIREWORK_API_KEY is accepted as a fallback
+FIREWORKS_API_KEY=your-fireworks-api-key  # preferred
+FIREWORK_API_KEY=your-fireworks-api-key   # accepted alternate if FIREWORKS_API_KEY is unset
 ```
 
 ### Optional Fireworks overrides
 ```bash
-FIREWORKS_ACCOUNT_ID=your-fireworks-account-id  # optional: also list this account's own models; FIREWORK_ACCOUNT_ID is accepted as a fallback
+FIREWORKS_ACCOUNT_ID=your-fireworks-account-id  # preferred; optional, lists this account's own models
+FIREWORK_ACCOUNT_ID=your-fireworks-account-id   # accepted alternate
 ```
 
 ### Optional V7 Go overrides
@@ -382,3 +384,4 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Hardest fields** (even top models struggle): `income_annually_in_british_pounds`, `spending_annually_in_british_pounds`
 - **Google key preference**: client and sync read `GOOGLE_API_KEY` first, then `GEMINI_API_KEY`. A stale fallback key can 401 while a current `GOOGLE_API_KEY` still works.
 - **Google stubs**: `--all-google` and default `python extractor.py` include the 18 unpriced extraction stubs. Fill prices/tiers before treating those runs as costed.
+- **Fireworks stubs**: `--all-fireworks` and default `python extractor.py` include the 20 unpriced extraction stubs. Fill prices/tiers before treating those runs as costed.

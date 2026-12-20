@@ -21,13 +21,14 @@
    - Check model `ctx` limit. For huge context models (1M+ for Argon/Flash), truncation is rarely needed, but context bounding formula `(max_ctx_tokens - 2000) * 4 - len(prompt_template)` is enforced as defense-in-depth.
 3. **Robust Rate-Limit Handling (429 & ResourceExhausted)**:
    - Sync clients (OpenRouter, Google, Cerebras, Nebius, Fireworks) share `utils.call_with_backoff`: 5 retries, waits 10/20/40/80/160s or `Retry-After` when present, markers for 429/503/timeout/connection, SDK `max_retries=0`.
+   - Timeouts: OpenRouter/Google 600s, Nebius/Fireworks 300s, Cerebras 180s. Cerebras uses `max_retries=0` when estimated tokens exceed `CEREBRAS_TPM_BUDGET`.
    - TPM pacing stays on Cerebras (`CEREBRAS_TPM_BUDGET`) and Nebius (`NEBIUS_TPM_BUDGET`). `--retry-failed` re-calls error/blank sync rows and keeps filled rows. Doubleword and V7 use failed-row manifests.
 4. **Extraction Cleaning & Triple-Backtick Extraction**:
    - Models wrap output in ` ```json ... ``` ` or append thoughts.
    - Reuse `utils.extract_from_triple_backticks()` and `_parse_llm_response()` for whitespace, currency stripping, and uppercase address normalization.
 5. **Usage Telemetry & Cost Accounting**:
    - Track `prompt_tokens`, `completion_tokens`, and calculate `total_cost_usd` via model `price_in` and `price_out`.
-   - Record call telemetry to `data/extraction_call_log.csv` and dedicated `llm_google_calls.log`.
+   - Record call telemetry to `data/extraction_call_log.csv` and dedicated `logs/llm_google_calls.log`.
 6. **Execution Idempotency & Pre-run Planning**:
    - Extractor inspects existing TSV files before running (`_print_provider_plan`). Existing runs are skipped unless explicitly targeted or retried.
 7. **Scoring & Leaderboard Parity**:

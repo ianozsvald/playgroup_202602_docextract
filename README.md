@@ -36,19 +36,19 @@ Browse results **without cloning** — mirrors of this repo’s playground on [n
 | Provider | Models | Active | Failed | Avg F1 | Best F1 | Best Model | Avg Fields | Avg Time(s) | Avg Cost($) |
 |----------|--------|--------|--------|--------|---------|------------|------------|-------------|-------------|
 | Google | 12 | 12 | 0 | 0.940 | 0.944 | google-gemini-3.8-flash | 77.3/85 (91%) | 158.0 | 0.2620 |
-| Nebius | 23 | 23 | 0 | 0.901 | 0.952 | nebius-zai-org__GLM-5.2 | 72.1/85 (85%) | — | — |
+| Nebius | 23 | 23 | 0 | 0.901 | 0.952 | nebius-zai-org__GLM-5.2 | 72.1/85 (85%) | 130.2 | — |
 | Doubleword | 50 | 48 | 2 | 0.843 | 0.948 | dw-muse-spark-open | 66.7/85 (79%) | 641.7 | 0.0786 |
 | Cerebras | 2 | 2 | 0 | 0.838 | 0.947 | cerebras-qwen-3.8-27b | 64.7/85 (76%) | 129.8 | 0.1943 |
-| V7 Go | 33 | 33 | 0 | 0.833 | 0.852 | gpt4-1† | 62.8/85 (74%) | 123.8 | 0.0000 |
+| V7 Go | 33 | 33 | 0 | 0.833 | 0.852 | v7-go-agent-v2__gpt4-1 | 62.8/85 (74%) | 123.8 | — |
 | OpenRouter | 46 | 33 | 13 | 0.788 | 0.946 | gemini-3-pro | 59.9/85 (71%) | 684.6 | 0.1584 |
 
-† Same short label as `score.py` / the playground; TSV filenames and `extraction_stats.csv` use the full id `v7-go-agent-v2__gpt4-1`. **V7 cost** stays **0** in these aggregates until you set `price_in` / `price_out` in `providers/v7/models.py`; **`batch_id`** in CSV is synthetic — see [V7 Go — Timing and cost](#v7-go--timing-and-cost).
+† Mixed `__` prefixes (V7 and Nebius) keep full ids in `score.py` / the playground. **V7 cost** prints as `-` while `price_in` / `price_out` stay 0 in `providers/v7/models.py`; **`batch_id`** in CSV is synthetic — see [V7 Go — Timing and cost](#v7-go--timing-and-cost).
 
-Doubleword’s snapshot **average** F1 among active models (0.843) edges OpenRouter’s (0.788), and Doubleword holds the highest **single-model** F1 (`dw-muse-spark-open`, 0.948 — global #1). `dw-deepseek-v4-pro-0813` is 2nd (0.947); OpenRouter’s `gemini-3-pro` is 3rd (0.946); `kimi-k3` and `kimi-k2.6` rank 4th/5th (0.944). **Google (direct)** benchmarks **12 active models** averaging F1 **0.940** (no failures); `google-gemini-3.8-flash` ties at rank 6 (F1=0.944); new `dw-kimi-k3.1-pro` enters at rank 8 (F1=0.944). **V7** averages **0.833** F1 with **no** failed runs among the 33 scored files. OpenRouter’s average is still reduced by free-tier failures; Doubleword’s average cost per active model (~$0.079) is lower than OpenRouter’s (~$0.158). V7 dollar totals stay at zero until pricing is mirrored into config (see [Auto-Sync Pricing](#auto-sync-pricing)).
+Doubleword’s snapshot **average** F1 among active models (0.843) edges OpenRouter’s (0.788). The highest **single-model** F1 is Nebius `nebius-zai-org__GLM-5.2` (0.952); Doubleword’s best is `dw-muse-spark-open` (0.948, global #3). `dw-deepseek-v4-pro-0813` is 7th (0.947); OpenRouter’s `gemini-3-pro` is 8th (0.946). **Google (direct)** benchmarks **12 active models** averaging F1 **0.940** (no failures); `google-gemini-3.8-flash` is rank 12 (F1=0.944). **V7** averages **0.833** F1 with **no** failed runs among the 33 scored files. OpenRouter’s average is still reduced by free-tier failures; Doubleword’s average cost per active model (~$0.079) is lower than OpenRouter’s (~$0.158). V7 dollar totals stay at zero until pricing is mirrored into config (see [Auto-Sync Pricing](#auto-sync-pricing)).
 
-**Nebius Token Factory** (23 chat models benchmarked 2026-12-16) ranks `nebius-zai-org__GLM-5.2` global #1 at F1 0.952 — the new top of the leaderboard. Provider average F1 is **0.901** (2nd among the 6 scored providers), with 0 failed runs. Nebius pricing not yet set in `providers/nebius/models.py`, so time/cost show as `—` in the playground and `python score.py`. `nebius-Qwen/Qwen3-Embedding-8B` is excluded from `--all-nebius` runs (embedding model; moved to bottom of registry).
+**Nebius Token Factory** (23 chat models benchmarked 2026-12-16) ranks `nebius-zai-org__GLM-5.2` global #1 at F1 0.952 — the new top of the leaderboard. Provider average F1 is **0.901** (2nd among the 6 scored providers), with 0 failed runs. Nebius pricing is not yet set in `providers/nebius/models.py`, so cost prints as `-` in `python score.py` (playground shows `—`). Average time is **130.2s** after joining TSV ids (`__`) to `extraction_stats.csv` keys (`/`). `--all-nebius` runs every registry key, including `nebius-Qwen/Qwen3-Embedding-8B` (embedding model at the bottom of the registry; that id has no scored TSV).
 
-**Cerebras** (2 models, one run each) ranks `cerebras-qwen-3.8-27b` second overall at F1 0.947 (0.948 is `dw-muse-spark-open`), on 11 of 11 rows after a retry filled a blank row. It is one of the more expensive models per run ($0.369 vs the ~$0.079 Doubleword average). `cerebras-gpt-oss-120b` scores F1 0.729 on **8 of 11 rows**: its last 3 rows failed with Cerebras token-quota (429) errors and then dropped connections, even after retries, so its F1 is partial-coverage and not comparable with full-coverage models.
+**Cerebras** (2 models, one run each) ranks `cerebras-qwen-3.8-27b` 6th overall at F1 0.947, on 11 of 11 rows after a retry filled a blank row. It is one of the more expensive models per run ($0.369 vs the ~$0.079 Doubleword average). `cerebras-gpt-oss-120b` scores F1 0.729 on **8 of 11 rows**: call-log rows 5, 8, and 10 failed with Cerebras token-quota (429) errors and then dropped connections, even after retries, so its F1 is partial-coverage and not comparable with full-coverage models.
 
 Historical `gemini-2.0-flash`, `gemini-2.5-flash`, `gemini-3-flash`, and `gemini-3-pro` rows predate per-call usage capture, so their displayed time/cost values are estimates rather than measured spend.
 
@@ -62,14 +62,14 @@ Historical `gemini-2.0-flash`, `gemini-2.5-flash`, `gemini-3-flash`, and `gemini
 | 3 | nebius-meta-models__muse-spark-open | Nebius | 0.948 | 0.975 | 0.922 | 78.4/85 (92%) |
 | 5 | nebius-thinkingmachines__Inkling-2-Small | Nebius | 0.947 | 0.975 | 0.921 | 78.3/85 (92%) |
 
-*(Best Google run: **google-gemini-3.8-flash** at F1 **0.944** (rank ~12); best V7 run: **gpt4-1** at F1 **0.852**; Nebius pricing not yet set — time/cost show as `—`. Run `python score.py` for the full sort.)*
+*(Best Google run: **google-gemini-3.8-flash** at F1 **0.944** (rank 12); best V7 run: **v7-go-agent-v2__gpt4-1** at F1 **0.852**; Nebius pricing not yet set — cost shows as `-`. Run `python score.py` for the full sort.)*
 
 **Takeaways:**
 
-- **Nebius holds 4 of the global top 5** after the 2026-12-16 full benchmark. `nebius-zai-org__GLM-5.2` (F1=0.952) is global #1; `nebius-Qwen__Qwen3.8-27B` is 2nd (0.949); `dw-muse-spark-open` and `nebius-meta-models__muse-spark-open` tie at 3rd (0.948); `nebius-thinkingmachines__Inkling-2-Small` is 5th (0.947). Nebius averages F1 **0.901** across 23 chat models with **0 failures** — ranking 2nd among the 6 scored providers by average F1. **Doubleword** still holds ranks 3, 8–10 and the highest single-model Doubleword result (`dw-muse-spark-open`, 0.948). **Google direct** averages F1 0.940 (12 models, 0 failures), best at `google-gemini-3.8-flash` (0.944).
-- **48 of 50 Doubleword models produced usable results.** Standard text LLMs score F1 0.824–0.948. Newest additions: `dw-deepseek-v4.1-flash-1214` (F1=0.943, 11/11 rows, 24s) and `dw-qwen4-35b` (F1=0.902, 10/11 rows — row 10 exceeds its 32k ctx limit). `dw-flint` has no result: Doubleword blocks batch access to it with a routing rule (HTTP 403). Three OCR-specialist models were benchmarked: `dw-olmocr-2-7b-1025` (F1=0.090), `dw-lightonocr-2-1b-bbox-soup` (F1=0.000), and `dw-deepseek-ocr-2` (F1=0.335 via the **two-step OCR→extract** pipeline — step 1: OCR images → markdown via DeepSeek-OCR-2; step 2: markdown → JSON via `dw-qwen3-5-4b`; configured via `two_step_ocr` + `ocr_extract_model` in `providers/doubleword/models.py`). Two models returned empty/zero-F1 results on the 2026-10-22 snapshot: `dw-qwen3.5-397b` and `dw-lightonocr-2-1b-bbox-soup`.
+- **Nebius holds 4 of the global top 5** after the 2026-12-16 full benchmark. `nebius-zai-org__GLM-5.2` (F1=0.952) is global #1; `nebius-Qwen__Qwen3.8-27B` is 2nd (0.949); `dw-muse-spark-open` and `nebius-meta-models__muse-spark-open` tie at 3rd (0.948); `nebius-thinkingmachines__Inkling-2-Small` is 5th (0.947). Nebius averages F1 **0.901** across 23 chat models with **0 failures** — ranking 2nd among the 6 scored providers by average F1. **Doubleword** still holds ranks 3, 7, 15–18 and the highest single-model Doubleword result (`dw-muse-spark-open`, 0.948). **Google direct** averages F1 0.940 (12 models, 0 failures), best at `google-gemini-3.8-flash` (0.944).
+- **48 of 50 Doubleword models produced usable results.** Standard text LLMs score F1 0.820–0.948. Newest additions: `dw-deepseek-v4.1-flash-1214` (F1=0.943, 11/11 rows, 24s) and `dw-qwen4-35b` (F1=0.902, 10/11 rows — row 10 exceeds its 32k ctx limit). `dw-flint` has no result: Doubleword blocks batch access to it with a routing rule (HTTP 403). Three OCR-specialist models were benchmarked: `dw-olmocr-2-7b-1025` (F1=0.090), `dw-lightonocr-2-1b-bbox-soup` (F1=0.000), and `dw-deepseek-ocr-2` (F1=0.335 via the **two-step OCR→extract** pipeline — step 1: OCR images → markdown via DeepSeek-OCR-2; step 2: markdown → JSON via `dw-qwen3-5-4b`). The extractor still supports `two_step_ocr` + `ocr_extract_model`; the current Doubleword registry has no entries with those flags set. Two models returned empty/zero-F1 results on the 2026-10-22 snapshot: `dw-qwen3.5-397b` and `dw-lightonocr-2-1b-bbox-soup`.
 - **Free-tier models universally failed** on this task — the 15 zero-score runs are either free-tier or had context/format issues. This includes `llama-3.3-70b-free`, `gemma-3-27b-free`, `gemma-3n-free`, and others.
-- **Precision is consistently high across scoring models** (0.96–0.97), meaning when models extract a field, they're usually correct. The differentiator is recall — whether they find all fields.
+- **Precision is consistently high across the top of the leaderboard** (about 0.96–0.99 for F1 ≥ 0.90), meaning when models extract a field, they're usually correct. The differentiator is recall — whether they find all fields.
 - **The hardest fields** are `income_annually_in_british_pounds` and `spending_annually_in_british_pounds` — even top models miss these on some documents.
 - **V7 Go** uses the same field schema and scorer; quality depends on your deployed agent and template. Use `--all-v7` or a single `v7-*` key, then compare F1 side-by-side with OpenRouter and Doubleword in `score.py` and the playground.
 
@@ -79,7 +79,7 @@ For the full interactive breakdown (field heatmaps, per-document analysis, error
 
 ### Doubleword Batch API — Timing and Cost
 
-Doubleword batch stats (elapsed time, tokens, cost) were backfilled by querying batch metadata via `batches.list()`. The pipeline now uses API-reported `created_at`/`completed_at` timestamps for accurate elapsed time and stores `batch_id` for traceability. Per-request cost is computed from token counts and config pricing. On 2026-09-11, missing DW stub prices were filled from the live catalog **Async** $/M tier (closest match to historical config / default `1h` windows; Batch 24h is cheaper), and `extraction_stats.csv` costs were recomputed from stored tokens. On 2026-12-11, Doubleword costs were recomputed again from stored tokens using the live API **1h** tariff (`GET /v1/models?include=pricing`) for every run on or after that tariff's start date; runs before a price change keep the price recorded at run time, because the API does not publish past prices. Three runs that had recorded $0 (`dw-muse-spark-open`, `dw-deepseek-v4.1-flash-1017`, `dw-kimi-k3.1-pro`) now carry real cost, and two runs had stale prices corrected (`dw-lightonocr-2-1b-bbox-soup`, `dw-qwen3.5-35b-a3b-dottxt`). Runs with no token data keep $0: `dw-qwen3.5-397b` (2026-03-07, empty results) and `dw-deepseek-ocr-2` (2026-05-04, all rows errored). OpenRouter: 15 catalog prices refreshed from the live API; 25 older paid runs still lack token usage so costs stay estimated (`~`) until re-run.
+Doubleword batch stats (elapsed time, tokens, cost) were backfilled by querying batch metadata via `batches.list()`. The pipeline now uses API-reported `created_at`/`completed_at` timestamps for accurate elapsed time and stores `batch_id` for traceability. Per-request cost is computed from token counts and config pricing. On 2026-09-11, missing DW stub prices were filled from the live catalog **Async** $/M tier (closest match to historical config / default `1h` windows; Batch 24h is cheaper), and `extraction_stats.csv` costs were recomputed from stored tokens. On 2026-12-11, Doubleword costs were recomputed again from stored tokens using the live API **1h** tariff (`GET /v1/models?include=pricing`) for every run on or after that tariff's start date; runs before a price change keep the price recorded at run time, because the API does not publish past prices. Three runs that had recorded $0 (`dw-muse-spark-open`, `dw-deepseek-v4.1-flash-1017`, `dw-kimi-k3.1-pro`) now carry real cost, and two runs had stale prices corrected (`dw-lightonocr-2-1b-bbox-soup`, `dw-qwen3.5-35b-a3b-dottxt`). Runs with no token data keep $0: `dw-qwen3.5-397b` (2026-03-07, empty results). The later `dw-deepseek-ocr-2` run (2026-08-22) has measured time/cost (59s, $0.0156) and F1 0.335. OpenRouter: 15 catalog prices refreshed from the live API; 25 older paid runs still lack token usage so costs stay estimated (`~`) until re-run.
 
 After each batch is submitted and again when it completes (or fails), `extractor.py` logs a direct link to the batch in the DW web UI: `https://app.doubleword.ai/batches/<id>`. This appears in the console output so you can monitor progress without needing the batch ID separately.
 
@@ -102,7 +102,7 @@ Run `python -m providers.doubleword.sync --diff` for a dry-run report of new/gon
 
 **OpenRouter** — The 39 models and their per-token pricing live in `providers/openrouter/models.py` and are **maintained manually** in this repo; `extractor.py` does not fetch them from a remote pricing API.
 
-**V7 Go** — Same as OpenRouter: **no auto-sync**. All **32** entries are hand-maintained in `providers/v7/models.py`. Until you set realistic `price_in` / `price_out`, leaderboard **Cost($)** for V7 will usually read **0** even though V7 may bill you in their product UI.
+**V7 Go** — Same as OpenRouter: **no auto-sync**. All **32** entries are hand-maintained in `providers/v7/models.py`. Until you set realistic `price_in` / `price_out`, leaderboard **Cost($)** for V7 prints `-` even though V7 may bill you in their product UI.
 
 **Google DeepMind** — Manual trigger, same pattern as Cerebras and Nebius. `python -m providers.google.sync` dry-runs the live Gemini catalog; `--probe` prints raw `generateContent` ids; `--write` appends extraction/chat stubs (`price_in`/`price_out: 0`, `tier: unknown`, `ctx` from the API). Specialty live ids (TTS, image, music, robotics, agents) and API ids already mapped under another key are skipped. Requires `GOOGLE_API_KEY` (or `GEMINI_API_KEY` if `GOOGLE_API_KEY` is unset). New stubs stay unpriced until confirmed; `--all-google` will still attempt them.
 
@@ -146,22 +146,22 @@ The leaderboard printed by `score.py` is ranked by F1 and includes precision, re
 ```
 Provider     Model                     Mod    Docs     F1   Prec  Recall          Fields    Time(s)    Cost($)
 --------------------------------------------------------------------------------------------------------------
-doubleword   dw-muse-spark-open        text     11  0.948  0.975   0.922   78.4/85 (92%)       41.0          -
+nebius       nebius-zai-org__GLM-5.2   text     11  0.952  0.975   0.929   79.0/85 (93%)      176.9          -
+nebius       nebius-Qwen__Qwen3.8-27B  text     11  0.949  0.975   0.923   78.5/85 (92%)      100.1          -
+doubleword   dw-muse-spark-open        text     11  0.948  0.975   0.922   78.4/85 (92%)       41.0     0.2988
+nebius       nebius-meta-models__muse-spark-open text     11  0.948  0.975   0.922   78.4/85 (92%)      150.5          -
+nebius       nebius-thinkingmachines__Inkling-2-Small text     11  0.947  0.975   0.921   78.3/85 (92%)      191.4          -
+cerebras     cerebras-qwen-3.8-27b     MM       11  0.947  0.975   0.921   78.3/85 (92%)      194.7     0.3694
 doubleword   dw-deepseek-v4-pro-0813   text     11  0.947  0.975   0.920   78.2/85 (92%)      620.0     0.2090
-openrouter   gemini-3-pro              MM       11  0.946  0.975   0.918   78.1/85 (92%)    ~1204.3    ~0.3780
+openrouter   gemini-3-pro              MM       11  0.946  0.975   0.918   78.1/85 (92%)     ~751.1    ~0.3780
+nebius       nebius-moonshotai__Kimi-K3.1-Pro text     11  0.945  0.975   0.918   78.0/85 (92%)       78.0          -
 openrouter   kimi-k3                   MM       11  0.944  0.975   0.916   77.8/85 (92%)      256.5     0.6384
 openrouter   kimi-k2.6                 MM       11  0.944  0.975   0.915   77.8/85 (92%)     1305.5     0.3542
-openrouter   glm-5.3-flash             MM       11  0.944  0.975   0.914   77.7/85 (91%)      143.2     0.0330
-doubleword   dw-qwen3.8-27b            text     11  0.943  0.987   0.903   76.8/85 (90%)      183.0     0.1961
-doubleword   dw-deepseek-v4.1-flash-1017 text   11  0.943  0.975   0.913   77.6/85 (91%)       52.0     0.0233
-doubleword   dw-deepseek-v4.1-flash-1214 text   11  0.943  0.975   0.913   77.6/85 (91%)       24.0          -
-doubleword   dw-qwen3-5-397b-a17b-dottxt MM     11  0.942  0.975   0.911   77.4/85 (91%)      718.0     0.1471
-doubleword   dw-kimi-k3                text     11  0.942  0.975   0.911   77.4/85 (91%)       81.0     0.4373
-openrouter   glm-5.3                   text     11  0.942  0.975   0.910   77.4/85 (91%)      899.8     0.4203
+google       google-gemini-3.8-flash   text     11  0.944  0.975   0.915   77.8/85 (92%)      125.2     0.1466
 ...
 ```
 
-*(Example `v7` row: F1 / time / cost come from your runs; cost often prints as `0` until you set pricing in `providers/v7/models.py` — see [V7 Go — Timing and cost](#v7-go--timing-and-cost).)*
+*(Example `v7` row: F1 / time / cost come from your runs; cost prints as `-` until you set pricing in `providers/v7/models.py` — see [V7 Go — Timing and cost](#v7-go--timing-and-cost).)*
 
 > **To update results:** run `python extractor.py` to extract with any new/missing models, then `python score.py` to regenerate the leaderboard. Regenerate the playground HTML with `python playground.py` (or `uv run python playground.py`).
 
@@ -255,7 +255,7 @@ python extractor.py --all-cerebras
 python extractor.py --all-nebius
 
 # Fireworks AI models (registry key fireworks-*; refresh with
-# `python -m providers.fireworks.sync --write`, which needs FIREWORKS_API_KEY)
+# `python -m providers.fireworks.sync --write`, which needs FIREWORKS_API_KEY or FIREWORK_API_KEY)
 python extractor.py --all-fireworks
 
 # Re-submit only rows that failed in the previous run (merges back into existing output files).
@@ -393,7 +393,7 @@ python score.py data/playgroup_dev_extracted__v7__v7-go-agent-v2__claude-sonnet.
 | `providers/nebius/sync.py` | `--probe` lists live Nebius model ids; `--write` appends stubs (never removes). |
 | `providers/fireworks/client.py` | Fireworks AI client (sync, OpenAI-compatible at `https://api.fireworks.ai/inference/v1`). Requires `FIREWORKS_API_KEY` (`FIREWORK_API_KEY` fallback). |
 | `providers/fireworks/models.py` | Fireworks registry, `fireworks-*` keys. 21 entries: starter `fireworks-glm-5p3-flash` plus 20 unpriced extraction stubs. |
-| `providers/fireworks/sync.py` | `--probe` lists live Fireworks ids; `--write` appends chat/instruct stubs. Embeddings, rerankers, routers, image, and audio ids are skipped. Reads the public serverless catalog at `accounts/fireworks`. |
+| `providers/fireworks/sync.py` | `--probe` lists live Fireworks ids; `--write` appends chat/instruct stubs. Embeddings, rerankers, routers, image, and audio ids are skipped. Reads the public serverless catalog at `accounts/fireworks`. Requires `FIREWORKS_API_KEY` or `FIREWORK_API_KEY`. |
 | `playground.py` | Generates `which-models-extracted-playground.html` from extraction results. Chart/table **labels** use short model names when safe (shared `agent__` prefix); embedded JSON keys stay full ids. Rankings use F1; heatmaps/errors use exact-match. Tables and charts share one row builder per tab — after regenerate, verify integrity (see `/docextract-workflow`). |
 
 ### Model Tiers
@@ -411,13 +411,14 @@ Models are grouped into four tiers by cost (per million input tokens):
 
 #### Doubleword Batch API (`providers/doubleword/models.py`)
 
-Prefixed with `dw-`. **44** registry entries (22 confirmed-active in DW API, 21 potentially deprecated, 1 deprecated), maintained manually (auto-sync disabled via `SKIP_DOUBLEWORD_SYNC=1` because Doubleword's docs show model identifiers that don't match their batch API — see [Auto-Sync Pricing](#auto-sync-pricing)). Prices are **Async** $/M from the live catalog (`docs.doubleword.ai/inference-api/models`); Batch 24h is cheaper. Embedding models are excluded (not used for extraction). OCR models receive PDF pages as base64-encoded images rendered via PyMuPDF.
+Prefixed with `dw-`. **44** registry entries (22 confirmed-active in DW API, 21 potentially deprecated, 1 deprecated), maintained manually (auto-sync disabled via `SKIP_DOUBLEWORD_SYNC=1` because Doubleword's docs show model identifiers that don't match their batch API — see [Auto-Sync Pricing](#auto-sync-pricing)). Prices are **Async** $/M from the live catalog (`app.doubleword.ai/models`, last full scrape 2026-12-17); Batch 24h is cheaper. Embedding models are excluded (not used for extraction). OCR models receive PDF pages as base64-encoded images rendered via PyMuPDF.
 
 | Tier | Examples |
 |---|---|
-| `budget` (7) | `dw-deepseek-ocr-2`, `dw-deepseek-v4-flash-0731`, `dw-gemma-4-26b-a4b-it`, `dw-lightonocr-2-1b-bbox-soup`, `dw-muse-glimmer-30b`, `dw-olmocr-2-7b-1025`, `dw-qwen3-14b` |
-| `standard` (23) | `dw-deepseek-v4.1-flash`, `dw-deepseek-v4.1-flash-1017`, `dw-deepseek-v4.1-flash-1214`, `dw-ergo`, `dw-flint`, `dw-gemma-4-31b-it`, `dw-glm-5.3-flash`, `dw-gpt-oss-120b`, `dw-gpt-oss-20b`, `dw-hy3-fp8`, `dw-mimo-v2.5-pro`, `dw-minimax-m3.1-flash`, `dw-muse-spark-open`, `dw-nemotron-3-super-120b-a12b`, `dw-qwen3-5-35b-a3b`, `dw-qwen3-5-35b-a3b-dottxt`, `dw-qwen3-5-4b`, `dw-qwen3-5-9b`, `dw-qwen3-5-9b-dottxt`, `dw-qwen3-6-35b-a3b`, `dw-qwen3-vl-235b-a22b-instruct`, `dw-qwen3-vl-30b-a3b-instruct`, `dw-qwen4-35b` |
-| `premium` (14) | `dw-deepseek-v4-flash`, `dw-deepseek-v4-pro`, `dw-deepseek-v4-pro-0813`, `dw-glm-5-1`, `dw-glm-5-2`, `dw-glm-5.3`, `dw-inkling`, `dw-kimi-k2-6`, `dw-kimi-k3`, `dw-kimi-k3.1-pro`, `dw-nemotron-3-ultra-550b-a55b`, `dw-qwen3-5-397b-a17b`, `dw-qwen3-5-397b-a17b-dottxt`, `dw-qwen3.8-27b` |
+| `budget` (16) | `dw-deepseek-ocr-2`, `dw-deepseek-v4-flash-0731`, `dw-deepseek-v4.1-flash`, `dw-deepseek-v4.1-flash-1017`, `dw-deepseek-v4.1-flash-1214`, `dw-gemma-4-26b-a4b-it`, `dw-gemma-4-31b-it`, `dw-glm-5.3-flash`, `dw-minimax-m3.1-flash`, `dw-muse-glimmer-30b`, `dw-olmocr-2-7b-1025`, `dw-qwen3-14b`, `dw-qwen3-5-35b-a3b-dottxt`, `dw-qwen3-6-35b-a3b`, `dw-qwen3-vl-235b-a22b-instruct`, `dw-qwen4-35b` |
+| `standard` (14) | `dw-flint`, `dw-glm-5-2`, `dw-gpt-oss-120b`, `dw-gpt-oss-20b`, `dw-hy3-fp8`, `dw-mimo-v2.5-pro`, `dw-nemotron-3-super-120b-a12b`, `dw-nemotron-3-ultra-550b-a55b`, `dw-qwen3-5-35b-a3b`, `dw-qwen3-5-4b`, `dw-qwen3-5-9b`, `dw-qwen3-5-9b-dottxt`, `dw-qwen3-vl-30b-a3b-instruct`, `dw-qwen3.8-27b` |
+| `premium` (13) | `dw-deepseek-v4-flash`, `dw-deepseek-v4-pro`, `dw-deepseek-v4-pro-0813`, `dw-ergo`, `dw-glm-5-1`, `dw-glm-5.3`, `dw-inkling`, `dw-kimi-k2-6`, `dw-kimi-k3`, `dw-kimi-k3.1-pro`, `dw-muse-spark-open`, `dw-qwen3-5-397b-a17b`, `dw-qwen3-5-397b-a17b-dottxt` |
+| `ocr` (1) | `dw-lightonocr-2-1b-bbox-soup` |
 
 Each model entry includes: model ID (manually corrected from API), `multimodal` flag, supported modalities, context length, `intelligence` score, `quantization` (FP8/FP4/INT4/NVFP4), API modes (`batch`/`async`/`realtime`), `params_total`/`params_active`, `thinking_default` (reasoning on by default?), `dottxt` flag (structured generation variant), `ocr` flag with OCR-specific config (`ocr_prompt`, `ocr_max_image_dim`), optional `two_step_ocr` + `ocr_extract_model` (OCR batch then text JSON extraction for pure-OCR models), `description`, and `usage_notes`.
 
@@ -469,7 +470,7 @@ Developer tier (self-serve, pay-as-you-go) exposes exactly two models via `/v1/m
 
 Populate the registry before first use: `python -m providers.cerebras.sync --write` (needs `CEREBRAS_API_KEY`).
 
-**Latest run (2026-12-15):** `cerebras-qwen-3.8-27b` — 11 of 11 rows after retry, F1 0.947, $0.369 total. `cerebras-gpt-oss-120b` — 8 of 11 rows, F1 0.729, $0.019 total; rows 5, 8, 10 have prompts of ~93k, ~122k, and ~251k tokens respectively, all exceeding the Cerebras developer-tier 60k tokens-per-minute cap. These rows **cannot succeed** on this tier regardless of wait time — they are a provider-tier ceiling, not a transient quota hit. Accepted at 8/11; upgrade to a higher Cerebras tier or use a different provider to process those three large PDFs.
+**Latest runs:** `cerebras-qwen-3.8-27b` (2026-12-12) — 11 of 11 rows after retry, F1 0.947, $0.369 total. `cerebras-gpt-oss-120b` (2026-12-14) — 8 of 11 rows, F1 0.729, $0.019 total; call-log rows 5, 8, and 10 failed with Cerebras token-quota (429) errors. Those PDFs exceed the Cerebras developer-tier 60k tokens-per-minute cap. These rows **cannot succeed** on this tier regardless of wait time — they are a provider-tier ceiling, not a transient quota hit. Accepted at 8/11; upgrade to a higher Cerebras tier or use a different provider to process those three large PDFs.
 
 #### Nebius Token Factory (`providers/nebius/models.py`)
 
@@ -485,7 +486,7 @@ Populate/refresh the registry: `python -m providers.nebius.sync --write` (needs 
 
 Prefixed with `fireworks-`. **21** entries served via the Fireworks OpenAI-compatible API (`https://api.fireworks.ai/inference/v1`): starter `fireworks-glm-5p3-flash` plus 20 unpriced extraction stubs. Requires `FIREWORKS_API_KEY` (`FIREWORK_API_KEY` is accepted as a fallback). Runs are synchronous (one request per row), same as OpenRouter, Google, Cerebras, and Nebius. Prices start at 0 / tier `unknown` until confirmed.
 
-Populate/refresh the registry: `python -m providers.fireworks.sync --write` (needs `FIREWORKS_API_KEY`). Sync reads the public serverless catalog at `accounts/fireworks`. Optional `FIREWORKS_ACCOUNT_ID` (`FIREWORK_ACCOUNT_ID` fallback) also lists that account's own models. To list live model IDs without writing: `python -m providers.fireworks.sync --probe`. `--all-fireworks` runs every registry key, including unpriced stubs. No Fireworks TSV is in the current score snapshot.
+Populate/refresh the registry: `python -m providers.fireworks.sync --write` (needs `FIREWORKS_API_KEY` or `FIREWORK_API_KEY`). Sync reads the public serverless catalog at `accounts/fireworks`. Optional `FIREWORKS_ACCOUNT_ID` (`FIREWORK_ACCOUNT_ID` fallback) also lists that account's own models. To list live model IDs without writing: `python -m providers.fireworks.sync --probe`. `--all-fireworks` runs every registry key, including unpriced stubs. No Fireworks TSV is in the current score snapshot.
 
 
 ### Frontend (Doc Risk Auditor prototype)

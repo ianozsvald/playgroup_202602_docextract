@@ -194,15 +194,15 @@ Route:
 | Run all Nebius models | `python extractor.py --all-nebius` |
 | Run all Fireworks models | `python extractor.py --all-fireworks` |
 | Refresh Google registry | `python -m providers.google.sync` (dry-run) / `--write` |
-| Refresh Fireworks registry | `python -m providers.fireworks.sync` (dry-run) / `--write` |
+| Refresh Fireworks registry | `python -m providers.fireworks.sync` (dry-run) / `--probe` / `--write` |
 | Run all backends | `python extractor.py` |
 | Retry failed rows (all providers) | `python extractor.py --retry-failed` |
 | Leaderboard (all models) | `python score.py` |
 | Verbose diff for one model | `python score.py data/playgroup_dev_extracted__<provider>__<model>.tsv` |
 | Regenerate playground HTML | `python playground.py` **then** Playground Data Integrity Gate |
 | Audit playground numbers vs CSV/TSV | Playground Data Integrity Gate (below) + [playground-integrity.md](playground-integrity.md) |
-| Check DW API vs local diff | `python sync_doubleword_models.py --diff` |
-| List raw DW API models | `python sync_doubleword_models.py --probe-api` |
+| Check DW API vs local diff | `python -m providers.doubleword.sync --diff` |
+| List raw DW API models | `python -m providers.doubleword.sync --probe-api` |
 | Commit changes cleanly | `/clean-commit` |
 | Sync docs after changes | `/sync-docs` |
 | Push and refresh PR | `/update-pr` |
@@ -382,7 +382,7 @@ Located near the top of the Key Findings section. Update:
 - Number of Doubleword TSVs / registry size
 
 ### 2 — Provider summary table
-One row per backend (OpenRouter / Doubleword / V7 Go). Columns to keep current:
+One row per backend (OpenRouter / Doubleword / V7 Go / Google DeepMind / Cerebras / Nebius / Fireworks). Columns to keep current:
 `all models` · `active` · `failed` · `avg F1` · `best F1 (model name)` · `fields extracted` · `avg time` · `avg cost`
 
 Derive from `python score.py` tail output. DW row is most likely to change.
@@ -399,7 +399,7 @@ Prose bullets below the tables — update counts and superlatives:
 
 ### 5 — Registry / tier counts
 In the Doubleword section: update total model count (e.g., `21 → 25`) and per-tier counts
-(budget / standard / premium) when new models are added to `config_models_doubleword.py`.
+(budget / standard / premium / ocr) when new models are added to `providers/doubleword/models.py`.
 
 ### 6 — Leaderboard sample (if present)
 Expanded leaderboard excerpt — extend or reorder if new models enter the top rows.
@@ -415,7 +415,7 @@ Every number in README Key Findings should trace directly to this output or `ext
 ## Doubleword-Specific Gotchas
 
 **Auto-sync is disabled** (`SKIP_DOUBLEWORD_SYNC=1` in `.env`). Do not remove this — it prevents
-the full pricing sync from overwriting manual identifier corrections in `config_models_doubleword.py`.
+the full pricing sync from overwriting manual identifier corrections in `providers/doubleword/models.py`.
 New models are auto-appended as stubs by `extractor.py` at startup.
 
 **Manual identifier corrections** — Doubleword docs identifiers often differ from what the Batch
@@ -442,6 +442,8 @@ Delete the entry to retry on next run.
 data/playgroup_dev_extracted__<provider>__<model-key-slashes-become-double-underscores>.tsv
 ```
 
+Fireworks writes `data/playgroup_dev_extracted__fireworks__<model>.tsv` (21-key registry).
+
 **Idempotent runs** — `extractor.py` skips any model whose TSV already exists.
 To re-run a model, delete its TSV first.
 
@@ -466,7 +468,7 @@ To re-run a model, delete its TSV first.
 | Google DeepMind | `GOOGLE_API_KEY` (fallback `GEMINI_API_KEY` if unset) |
 | Cerebras | `CEREBRAS_API_KEY` |
 | Nebius | `NEBIUS_TOKEN_FACTORY_KEY` |
-| Fireworks AI | `FIREWORKS_API_KEY` (fallback `FIREWORK_API_KEY`); optional `FIREWORKS_ACCOUNT_ID` to also list that account's models |
+| Fireworks AI | `FIREWORKS_API_KEY` (fallback `FIREWORK_API_KEY`); optional `FIREWORKS_ACCOUNT_ID` (fallback `FIREWORK_ACCOUNT_ID`) to also list that account's models |
 
 `SKIP_DOUBLEWORD_SYNC=1` must remain set. Full variable reference: **CLAUDE.md §Environment Variables**.
 
