@@ -395,6 +395,7 @@ GOOGLE_MODELS = {
         "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
     },
     "google-deep-research-preview-04-2026": {
+        "api": "interactions",
         "model": 'deep-research-preview-04-2026',
         "multimodal": False,
         "modalities": ['text'],
@@ -407,6 +408,7 @@ GOOGLE_MODELS = {
         "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
     },
     "google-deep-research-max-preview-04-2026": {
+        "api": "interactions",
         "model": 'deep-research-max-preview-04-2026',
         "multimodal": False,
         "modalities": ['text'],
@@ -419,6 +421,7 @@ GOOGLE_MODELS = {
         "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
     },
     "google-antigravity-preview-05-2026": {
+        "api": "interactions",
         "model": 'antigravity-preview-05-2026',
         "multimodal": False,
         "modalities": ['text'],
@@ -431,6 +434,7 @@ GOOGLE_MODELS = {
         "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
     },
     "google-antigravity-preview-09-2026": {
+        "api": "interactions",
         "model": 'antigravity-preview-09-2026',
         "multimodal": False,
         "modalities": ['text'],
@@ -443,6 +447,7 @@ GOOGLE_MODELS = {
         "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
     },
     "google-antigravity-preview-latest": {
+        "api": "interactions",
         "model": 'antigravity-preview-latest',
         "multimodal": False,
         "modalities": ['text'],

@@ -6,9 +6,13 @@ ResourceExhausted errors, context truncation, triple-backtick JSON parsing,
 and dedicated call logging.
 """
 
+import json
 import os
 import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 from dotenv import load_dotenv
@@ -31,6 +35,45 @@ REQUEST_TIMEOUT_SECS = 600.0
 # GOOGLE_TPM_BUDGET sits under that cap so the pacer holds calls back before a 429.
 DEFAULT_TPM_BUDGET = 15000
 _PACERS: dict[str, utils.RollingTokenPacer] = {}
+
+
+QUOTA_STATE_PATH = Path("data/.google_quota_blocks.json")
+PACIFIC = ZoneInfo("America/Los_Angeles")
+
+
+def _next_pacific_midnight(now: datetime) -> float:
+    """Epoch seconds of the next midnight Pacific, when Gemini daily quotas reset."""
+    local = now.astimezone(PACIFIC)
+    midnight = (local + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return midnight.timestamp()
+
+
+def _load_quota_blocks() -> dict[str, dict[str, Any]]:
+    """Read the per-model quota block ledger; missing or unreadable file means no blocks."""
+    try:
+        return json.loads(QUOTA_STATE_PATH.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _blocked_until(model_name: str) -> float | None:
+    """Return when a model's recorded block expires, or None if it is not blocked now."""
+    entry = _load_quota_blocks().get(model_name)
+    if entry and entry["until"] > time.time():
+        return entry["until"]
+    return None
+
+
+def _record_quota_block(model_name: str, message: str) -> float:
+    """Remember a model is over quota until the limit resets, so later runs skip it."""
+    now = datetime.now(timezone.utc)
+    wait, is_daily = utils.parse_retry_hint(message)
+    until = _next_pacific_midnight(now) if is_daily or wait is None else now.timestamp() + wait
+    blocks = _load_quota_blocks()
+    blocks[model_name] = {"until": until, "reason": message[:300]}
+    QUOTA_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    QUOTA_STATE_PATH.write_text(json.dumps(blocks, indent=2))
+    return until
 
 
 def _pacer_for(api_model: str) -> utils.RollingTokenPacer:
@@ -82,8 +125,8 @@ def _call_interactions(api_model: str, prompt: str, thinking_level: str | None) 
     """POST one prompt to the Interactions API and return the model's text output.
 
     Used for models that reject chat completions (e.g. gemini-omni-*: 'only supports
-    Interactions API'). Raises httpx.HTTPStatusError on 4xx/5xx so call_with_backoff
-    can classify 429s the same way as the chat path.
+    Interactions API'). On 4xx/5xx it raises RuntimeError with the response body, so
+    call_with_backoff can read the 429 retry hint (and daily-limit wording) from it.
     """
     body: dict[str, Any] = {"model": api_model, "input": prompt}
     if thinking_level:
@@ -94,7 +137,8 @@ def _call_interactions(api_model: str, prompt: str, thinking_level: str | None) 
         json=body,
         timeout=REQUEST_TIMEOUT_SECS,
     )
-    response.raise_for_status()
+    if response.status_code >= 400:
+        raise RuntimeError(f"HTTP {response.status_code} from Interactions API: {response.text[:500]}")
     return _interaction_text(response.json())
 
 
@@ -109,6 +153,28 @@ def _resolve_api_model(model_name: str) -> str:
 
 
 def call_llm(
+    model_name: str,
+    prompt_template: str,
+    extracted_text: str,
+    max_ctx_tokens: int | None = None,
+) -> dict[str, Any]:
+    """Call a Google model, skipping it while a recorded quota block is active.
+
+    A new daily-limit or over-cap 429 is written to data/.google_quota_blocks.json
+    so later runs fail fast until the limit resets. See _call_llm for the request.
+    """
+    blocked = _blocked_until(model_name)
+    if blocked is not None:
+        resets = datetime.fromtimestamp(blocked, PACIFIC).strftime("%Y-%m-%d %H:%M %Z")
+        raise utils.QuotaExceeded(f"{model_name} is over quota; recorded block lasts until {resets}")
+    try:
+        return _call_llm(model_name, prompt_template, extracted_text, max_ctx_tokens)
+    except utils.QuotaExceeded as err:
+        _record_quota_block(model_name, str(err))
+        raise
+
+
+def _call_llm(
     model_name: str,
     prompt_template: str,
     extracted_text: str,
