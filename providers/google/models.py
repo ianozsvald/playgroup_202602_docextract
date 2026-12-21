@@ -392,7 +392,7 @@ GOOGLE_MODELS = {
         "ctx": 131072,
         "thinking_level": None,
         "include_thoughts": False,
-        "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
+        "notes": 'UNSUPPORTED: Computer Use tool model; needs the Computer Use tool, which this pipeline does not provide (400). Excluded from scoring.',
     },
     "google-deep-research-preview-04-2026": {
         "api": "interactions",
@@ -405,7 +405,7 @@ GOOGLE_MODELS = {
         "ctx": 131072,
         "thinking_level": None,
         "include_thoughts": False,
-        "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
+        "notes": "UNSUPPORTED: Agent-only model; rejected with 'refers to an agent, but was provided in the model field' (400). Needs an agent API path this pipeline does not have. Excluded from scoring.",
     },
     "google-deep-research-max-preview-04-2026": {
         "api": "interactions",
@@ -418,7 +418,7 @@ GOOGLE_MODELS = {
         "ctx": 131072,
         "thinking_level": None,
         "include_thoughts": False,
-        "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
+        "notes": "UNSUPPORTED: Agent-only model; rejected with 'refers to an agent, but was provided in the model field' (400). Needs an agent API path this pipeline does not have. Excluded from scoring.",
     },
     "google-antigravity-preview-05-2026": {
         "api": "interactions",
@@ -431,7 +431,7 @@ GOOGLE_MODELS = {
         "ctx": 131072,
         "thinking_level": None,
         "include_thoughts": False,
-        "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
+        "notes": "UNSUPPORTED: Agent-only model; rejected with 'refers to an agent, but was provided in the model field' (400). Needs an agent API path this pipeline does not have. Excluded from scoring.",
     },
     "google-antigravity-preview-09-2026": {
         "api": "interactions",
@@ -444,7 +444,7 @@ GOOGLE_MODELS = {
         "ctx": 131072,
         "thinking_level": None,
         "include_thoughts": False,
-        "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
+        "notes": "UNSUPPORTED: Agent-only model; rejected with 'refers to an agent, but was provided in the model field' (400). Needs an agent API path this pipeline does not have. Excluded from scoring.",
     },
     "google-antigravity-preview-latest": {
         "api": "interactions",
@@ -457,7 +457,7 @@ GOOGLE_MODELS = {
         "ctx": 131072,
         "thinking_level": None,
         "include_thoughts": False,
-        "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
+        "notes": "UNSUPPORTED: Agent-only model; rejected with 'refers to an agent, but was provided in the model field' (400). Needs an agent API path this pipeline does not have. Excluded from scoring.",
     },
     "google-gemini-3.1-pro-customtools": {
         "model": 'gemini-3.1-pro-preview-customtools',
