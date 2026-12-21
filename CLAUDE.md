@@ -8,7 +8,7 @@ This is a **multi-model LLM benchmark** that extracts structured fields from UK 
 - **OpenRouter** (39 models, sync)
 - **Doubleword Batch API** (44 registry entries, 22 confirmed-active as of 2026-12-17, async with checkpoints)
 - **V7 Go** (32 models, async entity API with checkpoints)
-- **Google DeepMind** (43+ registry keys: 29 scored active, 2 deprecated, additional omni/gemma stubs; sync)
+- **Google DeepMind** (43 registry keys: 34 scored runs incl. 3 omni, 2 deprecated, 6 UNSUPPORTED; sync)
 - **Cerebras** (2 models, sync)
 - **Nebius Token Factory** (24 registry entries, sync)
 - **Fireworks AI** (22 registry keys, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 21 live-sync stubs; sync)
