@@ -332,6 +332,7 @@ GOOGLE_MODELS = {
         "notes": 'Auto-added from Gemini API; pricing/thinking to be confirmed',
     },
     "google-omni-flash-preview": {
+        "api": "interactions",
         "model": 'gemini-omni-flash-preview',
         "multimodal": False,
         "modalities": ['text'],
@@ -344,6 +345,7 @@ GOOGLE_MODELS = {
         "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
     },
     "google-omni-1.1-flash": {
+        "api": "interactions",
         "model": 'gemini-omni-1.1-flash',
         "multimodal": False,
         "modalities": ['text'],
@@ -356,6 +358,7 @@ GOOGLE_MODELS = {
         "notes": 'Live Gemini API model not in sync filter; added for full-catalog run, pricing/tier to be confirmed',
     },
     "google-omni-1.2-flash": {
+        "api": "interactions",
         "model": 'gemini-omni-1.2-flash',
         "multimodal": False,
         "modalities": ['text'],

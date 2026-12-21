@@ -10,6 +10,7 @@ import os
 import time
 from typing import Any
 
+import httpx
 from dotenv import load_dotenv
 from openai import OpenAI
 
@@ -62,6 +63,41 @@ def _get_client() -> OpenAI:
     )
 
 
+INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+
+
+def _interaction_text(payload: dict[str, Any]) -> str:
+    """Join the text of every model_output step in an Interactions API response."""
+    texts = [
+        item.get("text", "")
+        for step in payload.get("steps", [])
+        if step.get("type") == "model_output"
+        for item in step.get("content", [])
+        if item.get("type") == "text"
+    ]
+    return "".join(texts)
+
+
+def _call_interactions(api_model: str, prompt: str, thinking_level: str | None) -> str:
+    """POST one prompt to the Interactions API and return the model's text output.
+
+    Used for models that reject chat completions (e.g. gemini-omni-*: 'only supports
+    Interactions API'). Raises httpx.HTTPStatusError on 4xx/5xx so call_with_backoff
+    can classify 429s the same way as the chat path.
+    """
+    body: dict[str, Any] = {"model": api_model, "input": prompt}
+    if thinking_level:
+        body["generation_config"] = {"thinking_level": thinking_level}
+    response = httpx.post(
+        INTERACTIONS_URL,
+        headers={"x-goog-api-key": _get_api_key(), "Content-Type": "application/json"},
+        json=body,
+        timeout=REQUEST_TIMEOUT_SECS,
+    )
+    response.raise_for_status()
+    return _interaction_text(response.json())
+
+
 def _resolve_api_model(model_name: str) -> str:
     """Map registry short names (e.g. google-gemini-4-argon) to API model identifiers."""
     if model_name in GOOGLE_MODELS:
@@ -106,30 +142,43 @@ def call_llm(
     if thinking_level:
         logger.info("[Google] reasoning_effort={} for {}", thinking_level, model_name)
 
-    client = _get_client()
     pacer = _pacer_for(api_model)
     estimated_input_tokens = len(prompt) // 4
     pacer.pace(estimated_input_tokens)
     t0 = time.time()
-    response = utils.call_with_backoff(
-        lambda: client.chat.completions.create(
-            model=api_model,
-            messages=messages,
-            # reasoning_effort is the OpenAI-compat param for Gemini thinking config;
-            # extra_body={"google": {"thinking_config": {...}}} also works but is wordier.
-            **({"reasoning_effort": thinking_level} if thinking_level else {}),
-        ),
-        label="Google",
-        model_name=api_model,
-        retry_markers=RETRY_MARKERS,
-        log=logger,
-        get_retry_wait_secs=utils.retry_after_secs,
-    )
-    elapsed_secs = round(time.time() - t0, 2)
-    prompt_tokens, completion_tokens, usage_available = utils.read_usage(response)
+    if config.get("api") == "interactions":
+        raw_text = utils.call_with_backoff(
+            lambda: _call_interactions(api_model, instructions + prompt, thinking_level),
+            label="Google",
+            model_name=api_model,
+            retry_markers=RETRY_MARKERS,
+            log=logger,
+            get_retry_wait_secs=utils.retry_after_secs,
+        )
+        elapsed_secs = round(time.time() - t0, 2)
+        # Interactions responses carry no usage block here, so count the estimate.
+        prompt_tokens, completion_tokens, usage_available = estimated_input_tokens, 0, False
+    else:
+        client = _get_client()
+        response = utils.call_with_backoff(
+            lambda: client.chat.completions.create(
+                model=api_model,
+                messages=messages,
+                # reasoning_effort is the OpenAI-compat param for Gemini thinking config;
+                # extra_body={"google": {"thinking_config": {...}}} also works but is wordier.
+                **({"reasoning_effort": thinking_level} if thinking_level else {}),
+            ),
+            label="Google",
+            model_name=api_model,
+            retry_markers=RETRY_MARKERS,
+            log=logger,
+            get_retry_wait_secs=utils.retry_after_secs,
+        )
+        elapsed_secs = round(time.time() - t0, 2)
+        prompt_tokens, completion_tokens, usage_available = utils.read_usage(response)
+        raw_text = response.choices[0].message.content or ""
     pacer.record(prompt_tokens if usage_available else estimated_input_tokens)
 
-    raw_text = response.choices[0].message.content or ""
     logger.info("[Google] Response from {}, len={}", api_model, len(raw_text))
 
     extracted = utils.extract_from_triple_backticks(raw_text)
