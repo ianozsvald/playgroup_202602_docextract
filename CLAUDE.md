@@ -8,7 +8,7 @@ This is a **multi-model LLM benchmark** that extracts structured fields from UK 
 - **OpenRouter** (39 models, sync)
 - **Doubleword Batch API** (44 registry entries, 22 confirmed-active as of 2026-12-17, async with checkpoints)
 - **V7 Go** (32 models, async entity API with checkpoints)
-- **Google DeepMind** (32 registry keys: 12 previously scored active, 2 deprecated, 18 unpriced extraction stubs; sync)
+- **Google DeepMind** (43+ registry keys: 29 scored active, 2 deprecated, additional omni/gemma stubs; sync)
 - **Cerebras** (2 models, sync)
 - **Nebius Token Factory** (24 registry entries, sync)
 - **Fireworks AI** (22 registry keys, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 21 live-sync stubs; sync)
@@ -160,7 +160,7 @@ All backends share a common interface in `extractor.py` but have different execu
 | `providers/openrouter/models.py` | OpenRouter | ❌ Manual | 39 |
 | `providers/doubleword/models.py` | Doubleword | ⚠️ **Partial** (new-model stubs auto-added; pricing manual) | 44 |
 | `providers/v7/models.py` | V7 Go | ❌ Manual | 32 |
-| `providers/google/models.py` | Google DeepMind | ⚠️ Manual trigger (`python -m providers.google.sync --write` appends extraction stubs; never removes) | 32 (12 previously scored active + 2 deprecated + 18 unpriced extraction stubs) |
+| `providers/google/models.py` | Google DeepMind | ⚠️ Manual trigger (`python -m providers.google.sync --write` appends extraction stubs; never removes) | 43+ (29 scored active + 2 deprecated + additional stubs) |
 | `providers/cerebras/models.py` | Cerebras | ⚠️ Manual trigger (`python -m providers.cerebras.sync --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
 | `providers/nebius/models.py` | Nebius Token Factory | ⚠️ Manual trigger (`python -m providers.nebius.sync --write` appends stubs; never removes) | 24 (all stubs; prices 0 until set manually) |
 | `providers/fireworks/models.py` | Fireworks AI | ⚠️ Manual trigger (`python -m providers.fireworks.sync --write` appends stubs; never removes) | 22 (all currently unpriced: starter `fireworks-glm-5p3-flash` + 21 live-sync stubs) |
@@ -270,8 +270,8 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/openrouter/client.py` | OpenRouter HTTP client (sync per-row) |
 | `providers/doubleword/client.py` | Doubleword Batch API client (async batch: submit → poll → download) |
 | `providers/v7/client.py` | V7 Go entity API client (async: create entity per row or Go Agent v2 flow with PDF upload) |
-| `providers/google/client.py` | Google DeepMind Gemini API client (sync per-row via OpenAI-compatible endpoint; requires `GOOGLE_API_KEY` or `GEMINI_API_KEY`) |
-| `providers/google/models.py` | Google DeepMind model registry — 32 entries prefixed `google-*` (12 previously scored active + 2 deprecated + 18 unpriced extraction stubs from live API sync). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`; `None` = no thinking config passed. |
+| `providers/google/client.py` | Google DeepMind Gemini API client (sync per-row via OpenAI-compatible endpoint; requires `GOOGLE_API_KEY` or `GEMINI_API_KEY`). Per-model TPM pacing via `GOOGLE_TPM_BUDGET` (default 15 000 input tokens/min; 0 disables). |
+| `providers/google/models.py` | Google DeepMind model registry — 43+ entries prefixed `google-*` (29 scored active + 2 deprecated + additional stubs). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`; `None` = no thinking config passed. |
 | `providers/google/sync.py` | `--probe` lists live generateContent ids; default dry-run shows extraction models not yet in the registry; `--write` appends stubs (never removes). Skips TTS/image/music/robotics/agent and other specialty ids (`nano-banana`, `lyria`, `computer-use`, `transcribe`, `antigravity`, `deep-research`, `customtools`, `omni`) and API ids already mapped under another key. |
 | `providers/cerebras/client.py` | Cerebras API client (sync per-row, OpenAI-compatible at `https://api.cerebras.ai/v1`); requires `CEREBRAS_API_KEY` |
 | `providers/cerebras/models.py` | Cerebras model registry, `cerebras-*` keys. Developer tier exposes 2 models: `gpt-oss-120b` (text, $0.35/$0.75/M, standard) and `qwen-3.8-27b` (vision+text, $0.99/$1.49/M, premium). New stubs added by `python -m providers.cerebras.sync --write` start at price 0 / tier unknown until confirmed. |
@@ -279,7 +279,7 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/nebius/client.py` | Nebius Token Factory client (sync per-row, OpenAI-compatible at `https://api.studio.nebius.ai/v1`); requires `NEBIUS_TOKEN_FACTORY_KEY`. Registry key prefix `nebius-{org}/{model}`; filenames use `__` for `/`. |
 | `providers/nebius/models.py` | Nebius model registry, `nebius-{org}/{model}` keys. 24 models, all stubs with price 0/tier unknown until set manually. |
 | `providers/nebius/sync.py` | `--probe` lists live Nebius model ids from `/v1/models`; `--write` appends stubs for new ids (never removes entries) |
-| `providers/fireworks/client.py` | Fireworks AI client (sync per-row, OpenAI-compatible at `https://api.fireworks.ai/inference/v1`); requires `FIREWORKS_API_KEY` (`FIREWORK_API_KEY` fallback). Registry keys are `fireworks-<slug>`; the API id is `accounts/fireworks/models/<slug>`. Output files: `data/playgroup_dev_extracted__fireworks__<model>.tsv`. |
+| `providers/fireworks/client.py` | Fireworks AI client (sync per-row, OpenAI-compatible at `https://api.fireworks.ai/inference/v1`); requires `FIREWORKS_API_KEY` (`FIREWORK_API_KEY` fallback). Registry keys are `fireworks-<slug>`; the API id is `accounts/fireworks/models/<slug>`. Requests set `max_tokens=32768` because Fireworks defaults omitted values to 2048 and some PDFs exhaust smaller caps before JSON appears. Output files: `data/playgroup_dev_extracted__fireworks__<model>.tsv`. |
 | `providers/fireworks/models.py` | Fireworks model registry, `fireworks-*` keys. 22 entries, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 21 live-sync stubs. |
 | `providers/fireworks/sync.py` | `--probe` lists live Fireworks model ids; `--write` appends stubs for new chat/instruct ids (never removes entries). Reads the public serverless catalog at `accounts/fireworks`; optional `FIREWORKS_ACCOUNT_ID` (`FIREWORK_ACCOUNT_ID` fallback) also lists that account's models. Also keeps inference-list chat aliases missing from the management catalog. Catalog ids with `supportsServerless=false` are skipped because they 404 without a dedicated deployment. If the management list is empty, sync falls back to `GET https://api.fireworks.ai/inference/v1/models`. Stubs copy catalog `contextLength` or inference `context_length` when present; otherwise `ctx` falls back to 262144. Confirm prices at https://fireworks.ai/models. |
 | `score.py` | F1/Precision/Recall scorer with field-level similarity. No args → leaderboard; pass filename → verbose diff |
@@ -303,6 +303,11 @@ OPENROUTER_API_KEY=sk-or-v1-...
 ```bash
 GOOGLE_API_KEY=your-google-ai-studio-key  # https://aistudio.google.com/app/apikey
 # GEMINI_API_KEY is accepted as a fallback if GOOGLE_API_KEY is unset
+```
+
+### Optional Google overrides
+```bash
+GOOGLE_TPM_BUDGET=15000  # per-model input-token/min cap; default 15000 (below free-tier 16k limit); 0 disables pacing
 ```
 
 ### Required for Doubleword
@@ -347,6 +352,7 @@ FIREWORK_API_KEY=your-fireworks-api-key   # accepted alternate if FIREWORKS_API_
 ```bash
 FIREWORKS_ACCOUNT_ID=your-fireworks-account-id  # preferred; optional, lists this account's own models
 FIREWORK_ACCOUNT_ID=your-fireworks-account-id   # accepted alternate
+FIREWORKS_TPM_BUDGET=600000  # optional; default 0 (disabled); enable rolling 60s TPM guard when hitting 429s
 ```
 
 ### Optional V7 Go overrides
@@ -388,3 +394,6 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Google stubs**: `--all-google` and default `python extractor.py` include the 18 unpriced extraction stubs. Fill prices/tiers before treating those runs as costed.
 - **Google 404 / abort**: this project's key currently 404s `gemini-4-argon`, `gemini-2.5-pro`, `gemini-2.5-flash`, and `gemini-2.5-flash-lite`. `_run_google` raises when a model produces no usable rows, and `main()` does not catch that error, so `--all-google` and default `python extractor.py` stop before later Google stubs and later backends. Existing Argon TSVs remain scored historical runs. Prefer `google-gemini-3.8-flash` for a live smoke extraction.
 - **Fireworks stubs**: `--all-fireworks` and default `python extractor.py` include all 22 currently unpriced Fireworks keys. Fill prices/tiers before treating those runs as costed. Stubs copy catalog `contextLength` or inference `context_length` when present; otherwise `ctx` falls back to 262144.
+- **Fireworks unsupported models**: registry entries whose `notes` starts with `UNSUPPORTED:` are silently skipped by `--all-fireworks`. Currently: `fireworks-rune` (System One decision model; rejects `/v1/chat/completions` with 400).
+- **Fireworks TPM pacing**: disabled by default (`FIREWORKS_TPM_BUDGET=0`). Set a positive integer (e.g. `FIREWORKS_TPM_BUDGET=600000`) to enable the same rolling 60-second token guard used by Cerebras and Nebius. Use when hitting 429s on rapid multi-model runs.
+- **fireworks-minimax-m3p1-flash**: 9/10 rows extracted. Row 2 (`34646877…pdf`) returns empty after a full 32768-token retry — the model exhausts the completion budget on reasoning before JSON output. Accepted as a known blank; not counted against the model's F1 average.

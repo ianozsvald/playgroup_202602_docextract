@@ -3,7 +3,7 @@
 Direct caller for Fireworks models via the OpenAI-compatible endpoint at
 https://api.fireworks.ai/inference/v1. Mirrors the Cerebras/Nebius clients:
 exponential backoff on rate limits, context truncation, triple-backtick JSON
-parsing, and dedicated call logging.
+parsing, dedicated call logging, and an optional rolling TPM safety guard.
 
 Requires FIREWORKS_API_KEY in the environment or .env. FIREWORK_API_KEY is accepted as a fallback.
 """
@@ -11,6 +11,7 @@ Requires FIREWORKS_API_KEY in the environment or .env. FIREWORK_API_KEY is accep
 import os
 import sys
 import time
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,49 @@ BASE_URL = "https://api.fireworks.ai/inference/v1"
 RETRY_MARKERS = utils.SYNC_RETRY_MARKERS
 # Large charity PDFs can take minutes; 300s matches the Nebius sync-client timeout.
 REQUEST_TIMEOUT_SECS = 300.0
+# Fireworks defaults omitted max_tokens to 2048, which can cut reasoning traces
+# before the extraction JSON. One starter-model PDF used 8192 tokens and still
+# returned no JSON, so 32768 leaves room for longer thinking plus the payload.
+MAX_COMPLETION_TOKENS = 32768
+# Completion cushion added to the prompt-length estimate for pacing purposes.
+COMPLETION_TOKEN_CUSHION = 2000
 _API_PREFIX = "accounts/fireworks/models/"
+
+# Rolling TPM safety guard — mirrors the Nebius client pattern.
+# Fireworks serverless rate limits vary per model and are not publicly documented
+# in a single place. The default budget=0 disables pacing so first runs finish
+# as fast as possible. Set FIREWORKS_TPM_BUDGET to a positive integer to enable:
+#   FIREWORKS_TPM_BUDGET=600000  # e.g. if you hit 429s on rapid multi-model runs
+_PACE: dict = {
+    "window": deque(),  # deque of (timestamp_float, tokens_int) for the last 60 s
+    "budget": int(os.getenv("FIREWORKS_TPM_BUDGET", "0")),
+}
+
+
+def _pace_before_call(estimated_tokens: int) -> None:
+    """Sleep if adding estimated_tokens would push the rolling 60-s sum over budget.
+
+    No-op when FIREWORKS_TPM_BUDGET=0 (the default).
+    """
+    if _PACE["budget"] <= 0:
+        return
+    now = time.time()
+    window = _PACE["window"]
+    while window and window[0][0] < now - 60:
+        window.popleft()
+    while window and sum(t for _, t in window) + estimated_tokens > _PACE["budget"]:
+        sleep_secs = window[0][0] + 60.0 - now
+        if sleep_secs > 0:
+            time.sleep(sleep_secs)
+        now = time.time()
+        while window and window[0][0] < now - 60:
+            window.popleft()
+
+
+def _record_tokens(actual_tokens: int) -> None:
+    """Append actual token usage to the rolling 60-s window after a call completes."""
+    if _PACE["budget"] > 0:
+        _PACE["window"].append((time.time(), actual_tokens))
 
 
 def _get_api_key() -> str:
@@ -115,9 +158,19 @@ def call_llm(
     ]
 
     client = _get_client()
+    estimated_tokens = len(prompt) // 4 + COMPLETION_TOKEN_CUSHION
+
+    def _attempt() -> Any:
+        _pace_before_call(estimated_tokens)
+        return client.chat.completions.create(
+            model=api_model,
+            messages=messages,
+            max_tokens=MAX_COMPLETION_TOKENS,
+        )
+
     t0 = time.time()
     response = utils.call_with_backoff(
-        lambda: client.chat.completions.create(model=api_model, messages=messages),
+        _attempt,
         label="Fireworks",
         model_name=api_model,
         retry_markers=RETRY_MARKERS,
@@ -126,6 +179,7 @@ def call_llm(
     )
     elapsed_secs = round(time.time() - t0, 2)
     prompt_tokens, completion_tokens, usage_available = utils.read_usage(response)
+    _record_tokens(prompt_tokens + completion_tokens)
 
     raw_text = _message_text(response)
     logger.info("[Fireworks] Response from {}, len={}", api_model, len(raw_text))

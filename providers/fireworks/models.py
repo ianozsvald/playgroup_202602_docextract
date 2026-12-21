@@ -242,7 +242,7 @@ FIREWORKS_MODELS: dict[str, dict] = {
         "price_out": 0,
         "ctx": 262144,
         "thinking_level": None,
-        "notes": 'Auto-added from Fireworks API; pricing and context to be confirmed',
+        "notes": 'UNSUPPORTED: System One decision model (no text output); rejected by /v1/chat/completions with 400 unsupported_endpoint. Excluded from scoring.',
     },
     "fireworks-minimax-m4-1209": {
         "model": 'accounts/fireworks/models/minimax-m4-1209',

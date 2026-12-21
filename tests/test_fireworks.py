@@ -106,6 +106,32 @@ class TestFireworksClientShould:
             client.chat.completions.create.call_args.kwargs["model"]
             == "accounts/fireworks/models/glm-5p3-flash"
         )
+        assert client.chat.completions.create.call_args.kwargs["max_tokens"] > 8192
+
+    def test_given_default_fireworks_cap_when_called_then_max_tokens_exceeds_2048(self, monkeypatch) -> None:
+        """
+        Scenario: Fireworks defaults omitted max_tokens to 2048, which can truncate JSON
+        Slice: fireworks-provider
+        Given a mocked Fireworks client
+        When call_llm runs
+        Then the request sets max_tokens above the 8192 cap that still truncated one PDF
+        """
+        ### Given
+        import providers.fireworks.client as llm_fireworks
+
+        monkeypatch.setenv("FIREWORKS_API_KEY", "test-key")
+        client = MagicMock()
+        client.chat.completions.create.return_value = _fake_chat_response(
+            '```\n{"charity_number": "1132766"}\n```'
+        )
+
+        ### When
+        with patch.object(llm_fireworks, "_get_client", return_value=client):
+            llm_fireworks.call_llm("fireworks-glm-5p3-flash", "PROMPT ", "doc text")
+
+        ### Then
+        assert client.chat.completions.create.call_args.kwargs["max_tokens"] == llm_fireworks.MAX_COMPLETION_TOKENS
+        assert llm_fireworks.MAX_COMPLETION_TOKENS > 8192
 
     def test_given_empty_content_when_called_then_reasoning_content_is_used(self, monkeypatch) -> None:
         """
@@ -374,3 +400,114 @@ class TestFireworksExtractorIntegrationShould:
         lines = out.read_text().splitlines()
         assert lines[0] == "charity_number=1111111"
         assert "2222222" in lines[1]
+
+
+class TestFireworksRegistryShould:
+    """Tests for FIREWORKS_MODELS registry filtering behaviour."""
+
+    def test_given_rune_registry_entry_when_filtering_unsupported_then_it_is_excluded(self) -> None:
+        """
+        Scenario: rune is a decision-model endpoint that rejects /v1/chat/completions
+        Slice: fireworks-provider
+        Given the FIREWORKS_MODELS registry contains a rune entry marked UNSUPPORTED
+        When the --all-fireworks selection filter is applied
+        Then rune is not in the included list and all other models are
+        """
+        from providers.fireworks.models import FIREWORKS_MODELS
+
+        ### Given / When
+        included = [k for k, v in FIREWORKS_MODELS.items()
+                    if not v.get("notes", "").startswith("UNSUPPORTED:")]
+        excluded = [k for k, v in FIREWORKS_MODELS.items()
+                    if v.get("notes", "").startswith("UNSUPPORTED:")]
+
+        ### Then
+        assert "fireworks-rune" in excluded
+        assert "fireworks-rune" not in included
+        assert len(included) == len(FIREWORKS_MODELS) - len(excluded)
+
+
+class TestFireworksTPMPacingShould:
+    """Tests for the optional FIREWORKS_TPM_BUDGET rolling TPM guard."""
+
+    def test_given_zero_budget_when_pace_called_then_no_sleep_occurs(self, monkeypatch) -> None:
+        """
+        Scenario: Default budget=0 means pacing is disabled; calls go through immediately
+        Slice: fireworks-provider
+        Given FIREWORKS_TPM_BUDGET is not set (defaults to 0)
+        When _pace_before_call is invoked
+        Then time.sleep is never called
+        """
+        import providers.fireworks.client as fw
+
+        ### Given
+        monkeypatch.setitem(fw._PACE, "budget", 0)
+        fw._PACE["window"].clear()
+
+        ### When / Then
+        with patch("providers.fireworks.client.time") as mock_time:
+            mock_time.time.return_value = 1000.0
+            fw._pace_before_call(500_000)
+            mock_time.sleep.assert_not_called()
+
+    def test_given_positive_budget_when_tokens_fit_then_no_sleep_occurs(self, monkeypatch) -> None:
+        """
+        Scenario: Usage is within budget so the call proceeds without sleeping
+        Slice: fireworks-provider
+        Given FIREWORKS_TPM_BUDGET=600000 and rolling window is empty
+        When _pace_before_call is called with 50000 tokens
+        Then time.sleep is never called
+        """
+        import providers.fireworks.client as fw
+
+        ### Given
+        monkeypatch.setitem(fw._PACE, "budget", 600_000)
+        fw._PACE["window"].clear()
+
+        ### When / Then
+        with patch("providers.fireworks.client.time") as mock_time:
+            mock_time.time.return_value = 1000.0
+            fw._pace_before_call(50_000)
+            mock_time.sleep.assert_not_called()
+
+    def test_given_record_tokens_with_zero_budget_then_window_stays_empty(self, monkeypatch) -> None:
+        """
+        Scenario: Token recording is skipped when pacing is disabled
+        Slice: fireworks-provider
+        Given budget=0
+        When _record_tokens is called
+        Then the rolling window remains empty
+        """
+        import providers.fireworks.client as fw
+
+        ### Given
+        monkeypatch.setitem(fw._PACE, "budget", 0)
+        fw._PACE["window"].clear()
+
+        ### When
+        fw._record_tokens(10_000)
+
+        ### Then
+        assert len(fw._PACE["window"]) == 0
+
+    def test_given_record_tokens_with_positive_budget_then_window_has_entry(self, monkeypatch) -> None:
+        """
+        Scenario: Token recording appends to window when pacing is active
+        Slice: fireworks-provider
+        Given budget=600000
+        When _record_tokens is called with 10000 tokens
+        Then the rolling window has one entry with that token count
+        """
+        import providers.fireworks.client as fw
+
+        ### Given
+        monkeypatch.setitem(fw._PACE, "budget", 600_000)
+        fw._PACE["window"].clear()
+
+        ### When
+        fw._record_tokens(10_000)
+
+        ### Then
+        assert len(fw._PACE["window"]) == 1
+        _, recorded = fw._PACE["window"][0]
+        assert recorded == 10_000
