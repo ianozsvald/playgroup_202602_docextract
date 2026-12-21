@@ -242,7 +242,7 @@ python extractor.py --all-doubleword --completion-window 24h
 # Prefer a currently callable key. google-gemini-4-argon now 404s for this project's key.
 python extractor.py google-gemini-3.8-flash
 
-# All Google DeepMind models (includes 18 unpriced extraction stubs)
+# All Google DeepMind models (includes unpriced extraction stubs; skips 6 UNSUPPORTED keys)
 # Skip 404 keys first: --all-google currently stops when google-gemini-2.5-pro
 # returns no usable rows, so later stubs never run.
 python extractor.py --all-google
@@ -457,11 +457,14 @@ Each active model has a **baseline** entry (no thinking config) plus **three thi
 | `flagship` | `google-gemini-4-argon-think-{low,medium,high}` | Historical thinking-level sweep variants; same 404 as the Argon baseline on this key |
 | `pro` | `google-gemini-3.1-pro` | Pro thinking model (`gemini-3.1-pro-preview`), 1M ctx. Registry still stores the 2026-10-31 placeholder `$1.25 / $10.00`. |
 | `pro` | `google-gemini-3.1-pro-think-{low,medium,high}` | Thinking-level sweep variants |
+| `pro` | `google-gemini-3.1-pro-customtools` | Customtools variant of 3.1 Pro Preview. Priced `$2.00 / $12.00` per 1M tokens from the pricing page (2026-12-21). |
+| `unknown` | `google-omni-1.2-flash` | Omni video model run through the Interactions API. Priced `$1.50 / $9.00` per 1M text tokens from the pricing page (2026-12-21). |
+| `unknown` | `google-omni-1.1-flash`, `google-omni-flash-preview`, `google-robotics-er-2-preview` | Not on the pricing page; price 0 until confirmed. |
 | `flash` | `google-gemini-3.8-flash` | High-speed flash model, 1M ctx. Callable on this key; intro price `$0.75 / $3.75` through 2026-12-31. |
 | `flash` | `google-gemini-3.8-flash-think-{low,medium,high}` | Thinking-level sweep variants |
 | `pro` | `google-gemini-2.5-pro` | ⚠️ Deprecated (404) — use `google-gemini-3.1-pro` |
 | `flash` | `google-gemini-2.5-flash` | ⚠️ Deprecated (404) — use `google-gemini-3.8-flash` |
-| `unknown` | 18 extraction stubs (`google-gemini-3.5-flash`, `google-gemini-4-neon`, `google-gemma-4-31b-it`, …) | Added from live API; price 0 until confirmed. Not scored yet. `google-gemini-2.5-flash-lite` currently 404s on this key. Some aliases route (`gemini-flash-latest` → `gemini-3.8-flash`, `gemini-3.5-flash` → `gemini-3.6-flash`, `gemini-3.7-flash` → `gemini-3.8-flash`). |
+| `unknown` | Remaining extraction stubs (`google-gemini-3.5-flash`, `google-gemini-4-neon`, `google-gemma-4-31b-it`, …) | Added from live API; price 0 until confirmed. Not scored yet. `google-gemini-2.5-flash-lite` currently 404s on this key. Some aliases route (`gemini-flash-latest` → `gemini-3.8-flash`, `gemini-3.5-flash` → `gemini-3.6-flash`, `gemini-3.7-flash` → `gemini-3.8-flash`). |
 
 #### Cerebras (`providers/cerebras/models.py`)
 
