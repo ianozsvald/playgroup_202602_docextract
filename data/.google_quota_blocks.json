@@ -1,0 +1,14 @@
+{
+  "google-omni-flash-preview": {
+    "until": 1797840000.0,
+    "reason": "gemini-omni-flash-preview: daily limit: HTTP 429 from Interactions API: {\"error\":{\"message\":\"Rate limit exceeded for model gemini-omni-1.2-flash (limit: 40 requests per day on Tier 1). Please retry in 4h48m43s or upgrade your tier at https://aistudio.google.com/rate-limit.\",\"code\":\"too_many_requests"
+  },
+  "google-omni-1.1-flash": {
+    "until": 1797840000.0,
+    "reason": "gemini-omni-1.1-flash: daily limit: HTTP 429 from Interactions API: {\"error\":{\"message\":\"Rate limit exceeded for model gemini-omni-1.2-flash (limit: 40 requests per day on Tier 1). Please retry in 4h48m42s or upgrade your tier at https://aistudio.google.com/rate-limit.\",\"code\":\"too_many_requests\"}}"
+  },
+  "google-omni-1.2-flash": {
+    "until": 1797840000.0,
+    "reason": "gemini-omni-1.2-flash: daily limit: HTTP 429 from Interactions API: {\"error\":{\"message\":\"Rate limit exceeded for model gemini-omni-1.2-flash (limit: 40 requests per day on Tier 1). Please retry in 4h48m40s or upgrade your tier at https://aistudio.google.com/rate-limit.\",\"code\":\"too_many_requests\"}}"
+  }
+}
