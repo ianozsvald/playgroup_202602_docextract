@@ -22,7 +22,8 @@ Synchronize the UK Charity Document Extraction benchmark into `neomatrix369.gith
 - DocExtract source: `$DOCEXTRACT_ROOT`
 - Pages repository: `$PAGES_ROOT`
 - Hosted destination: `$PAGES_ROOT/demos/playgroup-202602-docextract/`
-- Stable latest URL: `https://neomatrix369.github.io/demos/playgroup-202602-docextract/latest/`
+- Stable redirect URL: `https://neomatrix369.github.io/demos/playgroup-202602-docextract/latest/`
+- Stable direct URL (no date, always current): `https://neomatrix369.github.io/demos/playgroup-202602-docextract/which-models-extracted-playground.html`
 
 Defaults:
 
@@ -37,7 +38,7 @@ bash .devin/skills/sync-docextract-pages/scripts/sync.sh
 
 The script:
 1. Validates repositories and the committed playground source.
-2. Copies the snapshot append-only, updates `versions.json`, writes the stable latest redirect, and checks archive invariants.
+2. Copies the snapshot append-only, updates `versions.json`, writes the stable latest redirect (`latest/index.html`) and a stable direct copy (`which-models-extracted-playground.html`, always overwritten), and checks archive invariants.
 3. **Automatically updates all site pages** from live data (no manual edits required):
    - `demos/playgroup-202602-docextract/index.html` — scored-run count, stamp, historic count
    - `pages/playgroup-202602-docextract.html` — snapshot line, key findings, provider table, leaderboard, takeaways, latest snapshot row, footer date
