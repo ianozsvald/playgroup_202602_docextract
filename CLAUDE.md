@@ -8,7 +8,7 @@ This is a **multi-model LLM benchmark** that extracts structured fields from UK 
 - **OpenRouter** (39 models, sync)
 - **Doubleword Batch API** (44 registry entries, 22 confirmed-active as of 2026-12-17, async with checkpoints)
 - **V7 Go** (32 models, async entity API with checkpoints)
-- **Google DeepMind** (43+ registry keys: 29 scored active, 2 deprecated, additional omni/gemma stubs; sync)
+- **Google DeepMind** (43 registry keys: 34 scored runs incl. 3 omni, 2 deprecated, 6 UNSUPPORTED; sync)
 - **Cerebras** (2 models, sync)
 - **Nebius Token Factory** (24 registry entries, sync)
 - **Fireworks AI** (22 registry keys, all currently unpriced: starter `fireworks-glm-5p3-flash` plus 21 live-sync stubs; sync)
@@ -50,7 +50,7 @@ python extractor.py
 python extractor.py --all-openrouter
 python extractor.py --all-doubleword
 python extractor.py --all-v7
-python extractor.py --all-google   # includes 18 unpriced extraction stubs; skip current 404 keys or the loop stops on the first all-error model
+python extractor.py --all-google   # includes unpriced extraction stubs, skips 6 UNSUPPORTED keys; skip current 404 keys or the loop stops on the first all-error model
 python extractor.py --all-cerebras
 python extractor.py --all-nebius
 python extractor.py --all-fireworks   # includes all 22 currently unpriced Fireworks keys
@@ -160,7 +160,7 @@ All backends share a common interface in `extractor.py` but have different execu
 | `providers/openrouter/models.py` | OpenRouter | ❌ Manual | 39 |
 | `providers/doubleword/models.py` | Doubleword | ⚠️ **Partial** (new-model stubs auto-added; pricing manual) | 44 |
 | `providers/v7/models.py` | V7 Go | ❌ Manual | 32 |
-| `providers/google/models.py` | Google DeepMind | ⚠️ Manual trigger (`python -m providers.google.sync --write` appends extraction stubs; never removes) | 43+ (29 scored active + 2 deprecated + additional stubs) |
+| `providers/google/models.py` | Google DeepMind | ⚠️ Manual trigger (`python -m providers.google.sync --write` appends extraction stubs; never removes) | 43 (34 scored runs incl. 3 omni + 2 deprecated + 6 UNSUPPORTED + stubs) |
 | `providers/cerebras/models.py` | Cerebras | ⚠️ Manual trigger (`python -m providers.cerebras.sync --write` appends stubs; never removes) | 2 (populated from live `/v1/models`) |
 | `providers/nebius/models.py` | Nebius Token Factory | ⚠️ Manual trigger (`python -m providers.nebius.sync --write` appends stubs; never removes) | 24 (all stubs; prices 0 until set manually) |
 | `providers/fireworks/models.py` | Fireworks AI | ⚠️ Manual trigger (`python -m providers.fireworks.sync --write` appends stubs; never removes) | 22 (all currently unpriced: starter `fireworks-glm-5p3-flash` + 21 live-sync stubs) |
@@ -224,6 +224,7 @@ Time/cost come from `data/extraction_stats.csv`. Shared row builders (`rankRows`
 | `.doubleword_unavailable_models.json` | Models that failed on submit |
 | `.v7_checkpoints.json` | V7 entity/run map for resume |
 | `.v7_failed_rows.json` | V7 failed row indices for `--retry-failed` |
+| `.google_quota_blocks.json` | Google models blocked by a daily or long quota 429, with the reset time; delete an entry to retry early |
 | `.v7_unavailable_models.json` | V7 submit failures (delete entry to retry) |
 
 When a Doubleword batch has partial failures, `extractor.py` downloads the error file and logs rejection reasons (e.g., `context_length_exceeded`). Use `--retry-failed` to re-submit those rows and merge results back.
@@ -270,8 +271,8 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/openrouter/client.py` | OpenRouter HTTP client (sync per-row) |
 | `providers/doubleword/client.py` | Doubleword Batch API client (async batch: submit → poll → download) |
 | `providers/v7/client.py` | V7 Go entity API client (async: create entity per row or Go Agent v2 flow with PDF upload) |
-| `providers/google/client.py` | Google DeepMind Gemini API client (sync per-row via OpenAI-compatible endpoint; requires `GOOGLE_API_KEY` or `GEMINI_API_KEY`). Per-model TPM pacing via `GOOGLE_TPM_BUDGET` (default 15 000 input tokens/min; 0 disables). |
-| `providers/google/models.py` | Google DeepMind model registry — 43+ entries prefixed `google-*` (29 scored active + 2 deprecated + additional stubs). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`; `None` = no thinking config passed. |
+| `providers/google/client.py` | Google DeepMind Gemini API client (sync per-row via OpenAI-compatible endpoint; models flagged `api: interactions` use the Interactions REST endpoint instead; quota blocks are recorded in `data/.google_quota_blocks.json`; requires `GOOGLE_API_KEY` or `GEMINI_API_KEY`). Per-model TPM pacing via `GOOGLE_TPM_BUDGET` (default 15 000 input tokens/min; 0 disables). |
+| `providers/google/models.py` | Google DeepMind model registry — 43 entries prefixed `google-*` (34 scored runs incl. 3 omni + 2 deprecated + 6 UNSUPPORTED + stubs). `thinking_level` field is passed as `reasoning_effort` kwarg to `chat.completions.create` in `providers/google/client.py`; `None` = no thinking config passed. |
 | `providers/google/sync.py` | `--probe` lists live generateContent ids; default dry-run shows extraction models not yet in the registry; `--write` appends stubs (never removes). Skips TTS/image/music/robotics/agent and other specialty ids (`nano-banana`, `lyria`, `computer-use`, `transcribe`, `antigravity`, `deep-research`, `customtools`, `omni`) and API ids already mapped under another key. |
 | `providers/cerebras/client.py` | Cerebras API client (sync per-row, OpenAI-compatible at `https://api.cerebras.ai/v1`); requires `CEREBRAS_API_KEY` |
 | `providers/cerebras/models.py` | Cerebras model registry, `cerebras-*` keys. Developer tier exposes 2 models: `gpt-oss-120b` (text, $0.35/$0.75/M, standard) and `qwen-3.8-27b` (vision+text, $0.99/$1.49/M, premium). New stubs added by `python -m providers.cerebras.sync --write` start at price 0 / tier unknown until confirmed. |
@@ -288,7 +289,7 @@ Per-document F1 is computed from field-level TP/FP/FN, then averaged across all 
 | `providers/*/models.py` | Model registries (OpenRouter manual, Doubleword manually corrected, V7 manual) |
 | `providers/doubleword/sync.py` | Sync Doubleword pricing from docs endpoint (disabled by default via `SKIP_DOUBLEWORD_SYNC=1`; the old `model-pricing.md` URL 404s — live catalog is `/inference-api/models`). At extractor startup, `sync_from_api(write=True)` auto-appends stubs for new API models. Run with `--diff` for a dry-run report; `--probe-api` to dump the raw API model list. |
 | `providers/v7/sync.py` | Refresh `providers/v7/agent_v2_template.json` from V7 API after UI property changes |
-| `utils.py` | Shared helpers: `get_logger`, `extract_from_triple_backticks` (strips `<think>` blocks from reasoning models), `sanitize_error_message`; sync-client primitives `truncate_to_ctx`, `call_with_backoff`, `retry_after_secs`, `SYNC_RETRY_MARKERS`, `read_usage` (shared by OpenRouter, Google, Cerebras, Nebius, and Fireworks) |
+| `utils.py` | Shared helpers: `get_logger`, `extract_from_triple_backticks` (strips `<think>` blocks from reasoning models), `sanitize_error_message`; sync-client primitives `truncate_to_ctx`, `call_with_backoff`, `retry_after_secs`, `parse_retry_hint` (reads server retry hints and daily-limit wording), `QuotaExceeded` (raised instead of sleeping on daily or >300s waits), `RollingTokenPacer` (rolling token budget), `SYNC_RETRY_MARKERS`, `read_usage` (shared by OpenRouter, Google, Cerebras, Nebius, and Fireworks) |
 | `providers/v7/ensure.py` | V7 Go configuration validation utilities |
 | `utility/render_log_scroll.py` | Render fixed-viewport `tail -f` style log scroll MP4s; drop logs in `media/log-scrolls/inputs/` → outputs in `media/log-scrolls/outputs/` |
 
@@ -376,7 +377,7 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 ## Notes
 
 - **Rate limits inflate time**: retry waits after HTTP 429 / token-quota errors happen inside the timed call, so a model's `total_elapsed_secs` and avg time include them. The playground flags these models ("rate-limited ×N", "incl. rate-limit waits") from `extraction_call_log.csv`; compare latency only for models without that flag.
-- **Sync retry policy**: OpenRouter, Google, Cerebras, Nebius, and Fireworks share `call_with_backoff` (429/503/timeout/connection), honour `Retry-After`, and disable SDK retries (`max_retries=0`). Timeouts are 600s (OpenRouter/Google), 300s (Nebius/Fireworks), and 180s (Cerebras). TPM pacing stays on Cerebras and Nebius only. After a partial failure, `--retry-failed` re-calls error/blank rows and keeps filled rows.
+- **Sync retry policy**: OpenRouter, Google, Cerebras, Nebius, and Fireworks share `call_with_backoff` (429/503/timeout/connection), honour `Retry-After`, and disable SDK retries (`max_retries=0`). A daily-limit 429 or a wait over `MAX_RETRY_WAIT_SECS` (300s) raises `QuotaExceeded` immediately instead of sleeping. Google records that block in `data/.google_quota_blocks.json` until the limit resets (midnight Pacific for daily limits) and skips the model until then. Timeouts are 600s (OpenRouter/Google), 300s (Nebius/Fireworks), and 180s (Cerebras). TPM pacing is on for Cerebras and Nebius, and per model for Google (`GOOGLE_TPM_BUDGET`). After a partial failure, `--retry-failed` re-calls error/blank rows and keeps filled rows.
 - **Cerebras TPM ceiling — large docs permanently fail**: `cerebras-gpt-oss-120b` rows 5, 8, 10 (PDFs with ~93k, ~122k, ~251k prompt tokens) exceeded the Cerebras developer-tier 60k TPM cap and cannot be recovered without an upgraded plan. The model therefore scores on 8/11 documents (F1=0.73). This is a provider-tier constraint, not a code bug.
 - **Runs are idempotent**: `extractor.py` skips models whose output files already exist under `data/`. Pass `--retry-failed` to re-call only error/blank sync-provider rows while keeping filled rows.
 - **Graceful shutdown**: Ctrl-C during Doubleword or V7 polling preserves checkpoints and resumes on next run
@@ -391,9 +392,10 @@ See `docs/v7-go.md` for V7-specific setup details and `QUICKSTART.md` for full e
 - **Two-step OCR→extract** (`two_step_ocr: True`): Pure-OCR models (e.g. `dw-deepseek-ocr-2`) that ignore JSON instructions run step 1 as OCR-only, then step 2 as a text extraction batch via `ocr_extract_model` (see `providers.doubleword.client.submit_text_extraction_batch`). Re-run the model after enabling to refresh scored TSV/F1.
 - **Hardest fields** (even top models struggle): `income_annually_in_british_pounds`, `spending_annually_in_british_pounds`
 - **Google key preference**: client and sync read `GOOGLE_API_KEY` first, then `GEMINI_API_KEY`. A stale fallback key can 401 while a current `GOOGLE_API_KEY` still works.
-- **Google stubs**: `--all-google` and default `python extractor.py` include the 18 unpriced extraction stubs. Fill prices/tiers before treating those runs as costed.
+- **Google stubs**: `--all-google` and default `python extractor.py` include the unpriced extraction stubs (skipping the 6 UNSUPPORTED keys). Omni 1.2 Flash and 3.1 Pro customtools are priced from the pricing page (2026-12-21); omni 1.1, omni flash preview and robotics-er are not on that page and stay at $0. Fill prices/tiers before treating the other stubs as costed.
 - **Google 404 / abort**: this project's key currently 404s `gemini-4-argon`, `gemini-2.5-pro`, `gemini-2.5-flash`, and `gemini-2.5-flash-lite`. `_run_google` raises when a model produces no usable rows, and `main()` does not catch that error, so `--all-google` and default `python extractor.py` stop before later Google stubs and later backends. Existing Argon TSVs remain scored historical runs. Prefer `google-gemini-3.8-flash` for a live smoke extraction.
 - **Fireworks stubs**: `--all-fireworks` and default `python extractor.py` include all 22 currently unpriced Fireworks keys. Fill prices/tiers before treating those runs as costed. Stubs copy catalog `contextLength` or inference `context_length` when present; otherwise `ctx` falls back to 262144.
 - **Fireworks unsupported models**: registry entries whose `notes` starts with `UNSUPPORTED:` are silently skipped by `--all-fireworks`. Currently: `fireworks-rune` (System One decision model; rejects `/v1/chat/completions` with 400).
+- **Google unsupported models**: the same `UNSUPPORTED:` rule skips 6 keys in `--all-google`: `google-computer-use-2.5-preview-10-2025` (needs the Computer Use tool, which this pipeline lacks) and the agent-only `google-deep-research-*` (×2) and `google-antigravity-*` (×3) keys (400 "refers to an agent"). Omni keys stay enabled; they use the Interactions API.
 - **Fireworks TPM pacing**: disabled by default (`FIREWORKS_TPM_BUDGET=0`). Set a positive integer (e.g. `FIREWORKS_TPM_BUDGET=600000`) to enable the same rolling 60-second token guard used by Cerebras and Nebius. Use when hitting 429s on rapid multi-model runs.
 - **fireworks-minimax-m3p1-flash**: 9/10 rows extracted. Row 2 (`34646877…pdf`) returns empty after a full 32768-token retry — the model exhausts the completion budget on reasoning before JSON output. Accepted as a known blank; not counted against the model's F1 average.

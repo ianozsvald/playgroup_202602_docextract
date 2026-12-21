@@ -2623,7 +2623,10 @@ async def main():
     elif args.all_v7:
         models_to_run = list(V7_MODELS)
     elif args.all_google:
-        models_to_run = list(GOOGLE_MODELS)
+        models_to_run = [
+            k for k, v in GOOGLE_MODELS.items()
+            if not v.get("notes", "").startswith("UNSUPPORTED:")
+        ]
     elif args.all_cerebras:
         models_to_run = list(CEREBRAS_MODELS)
     elif args.all_nebius:

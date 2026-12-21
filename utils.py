@@ -112,6 +112,38 @@ def retry_after_secs(exc: Exception) -> int | None:
     return None
 
 
+MAX_RETRY_WAIT_SECS = 300
+
+_RETRY_IN_RE = re.compile(r"retry in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?", re.IGNORECASE)
+_RETRY_DELAY_RE = re.compile(r"retryDelay['\"]?\s*:\s*['\"](\d+)s", re.IGNORECASE)
+_DAILY_RE = re.compile(r"per day|perday", re.IGNORECASE)
+
+
+class QuotaExceeded(RuntimeError):
+    """Raised instead of sleeping when a 429 means waiting is pointless or too long.
+
+    Covers daily limits (reset at midnight Pacific) and any retry hint over
+    MAX_RETRY_WAIT_SECS. The caller should stop that model for now, not retry.
+    """
+
+
+def parse_retry_hint(message: str) -> tuple[int | None, bool]:
+    """Read the server's retry hint from an error message.
+
+    Returns (wait_secs or None, is_daily_limit). Understands "Please retry in 5h49m57s"
+    and "retryDelay': '32s'" forms, and flags messages that name a per-day limit.
+    """
+    is_daily = bool(_DAILY_RE.search(message))
+    match = _RETRY_IN_RE.search(message)
+    if match and any(match.groups()):
+        hours, minutes, seconds = (int(g) if g else 0 for g in match.groups())
+        return hours * 3600 + minutes * 60 + seconds, is_daily
+    match = _RETRY_DELAY_RE.search(message)
+    if match:
+        return int(match.group(1)), is_daily
+    return None, is_daily
+
+
 def call_with_backoff(call, label: str, model_name: str,
                       retry_markers: tuple[str, ...] = SYNC_RETRY_MARKERS,
                       max_retries: int = 5, log=logger,
@@ -120,7 +152,9 @@ def call_with_backoff(call, label: str, model_name: str,
 
     An exception is retried when its lower-cased text contains any of retry_markers.
     A JSONDecodeError (garbled body) is retried at once without waiting.
-    Any other error is re-raised. Raises RuntimeError if every attempt fails.
+    If the server's hint says a daily limit or asks for more than MAX_RETRY_WAIT_SECS,
+    raises QuotaExceeded at once instead of sleeping. Any other error is re-raised.
+    Raises RuntimeError if every attempt fails.
 
     get_retry_wait_secs: optional callable(exc) -> int|None. Defaults to
     retry_after_secs so a 429 Retry-After header overrides the exponential wait.
@@ -135,7 +169,18 @@ def call_with_backoff(call, label: str, model_name: str,
             error_str = str(e).lower()
             if any(m in error_str for m in retry_markers) and attempt < max_retries:
                 custom = wait_fn(e) if wait_fn else None
-                wait = custom if custom is not None else 2 ** attempt * 10
+                hint, is_daily = parse_retry_hint(str(e))
+                if custom is not None:
+                    wait = custom
+                elif hint is not None:
+                    wait = hint
+                else:
+                    wait = 2 ** attempt * 10
+                if is_daily or wait > MAX_RETRY_WAIT_SECS:
+                    kind = "daily limit" if is_daily else f"{wait}s wait"
+                    log.error("[{}] {} hit {}; stopping instead of sleeping: {}",
+                              label, model_name, kind, e)
+                    raise QuotaExceeded(f"{model_name}: {kind}: {e}") from e
                 log.warning("[{}] Transient error for {}, waiting {}s before retry {}/{}: {}",
                             label, model_name, wait, attempt + 1, max_retries, e)
                 time.sleep(wait)
