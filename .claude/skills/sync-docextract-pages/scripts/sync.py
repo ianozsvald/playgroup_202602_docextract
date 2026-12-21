@@ -139,6 +139,12 @@ def hosted_snapshot(source: Path) -> bytes:
     return html.encode()
 
 
+
+def write_stable_copy(source: Path, destination_dir: Path, filename: str = "which-models-extracted-playground.html") -> None:
+    """Write a date-free stable copy of the latest playground (always overwritten)."""
+    dest = destination_dir / filename
+    dest.write_bytes(hosted_snapshot(source))
+
 def sync_snapshot(source: Path, destination: Path) -> None:
     if destination.exists():
         return
@@ -670,7 +676,7 @@ def update_site_pages(
         "assets/js/site.js": _update_site_js(pages_root, n_models, n_historic),
         "index.html": _update_root_index(pages_root, n_models, n_historic),
         "README.md (pages)": _update_pages_readme(pages_root, n_canonical),
-        "README.md (source)": _update_source_readme(source_root, n_historic, n_models),
+        "README.md (source)": _update_source_readme(source_root, n_canonical, n_models),
         "pages/playgroup-202602-docextract.html": _update_project_page(
             pages_root, stamp, n_models, n_canonical, providers, top5, metadata
         ),
@@ -705,6 +711,7 @@ def main() -> None:
     versions_path.write_text(json.dumps(versions, indent=2) + "\n")
     validate_archive(destination, versions)
     write_latest(destination / "latest", str(versions[-1]["file"]))
+    write_stable_copy(source, destination)
     print(f"Synced {filename}; {len(versions)} canonical snapshots; latest/{versions[-1]['file']}")
     update_site_pages(pages_root, source_root, versions, metadata)
 
